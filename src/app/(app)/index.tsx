@@ -6,18 +6,21 @@ import { MessageCard, NextClassCard, SubscriptionCard, type HomePlan } from '@/c
 import { InstallPrompt } from '@/components/install-prompt';
 import { Monogram } from '@/components/monogram';
 import { C, Loading, Screen } from '@/components/ui';
+import { Split } from '@/components/wide-layout';
 import { useAuth } from '@/lib/auth';
 import { BRAND } from '@/lib/brand';
 import { type ClassRow } from '@/lib/classes';
 import { dateTimeLabel, todayYmd } from '@/lib/dates';
 import { fetchMonthUsage } from '@/lib/progress';
 import { supabase } from '@/lib/supabase';
+import { useWideAdmin } from '@/lib/use-wide-admin';
 
 type Message = { id: string; title: string; body: string; audience: string; created_at: string };
 
 export default function HomeScreen() {
   const router = useRouter();
   const { profile, session } = useAuth();
+  const wide = useWideAdmin();
   const [loaded, setLoaded] = useState(false);
   const [next, setNext] = useState<ClassRow | null>(null);
   const [plan, setPlan] = useState<HomePlan | null>(null);
@@ -31,7 +34,7 @@ export default function HomeScreen() {
     const [b, m, e, msg, monthUsage] = await Promise.all([
       supabase.from('bookings').select('status, classes!inner(*, class_types(*))').eq('user_id', session.user.id).eq('status', 'booked')
         .gte('classes.starts_at', new Date().toISOString()),
-      supabase.from('memberships').select('plan, ends_on').eq('user_id', session.user.id).eq('status', 'active')
+      supabase.from('memberships').select('plan, entries_per_month, ends_on').eq('user_id', session.user.id).eq('status', 'active')
         .lte('starts_on', today).gte('ends_on', today).order('created_at', { ascending: false }).limit(1),
       supabase.rpc('my_entries_left'),
       supabase.from('messages').select('id, title, body, audience, created_at').order('created_at', { ascending: false }).limit(10),
@@ -49,8 +52,15 @@ export default function HomeScreen() {
   }, [session]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
+  const subscription = <SubscriptionCard plan={plan} used={plan?.plan === 'unlimited' ? usage.booked : usage.charged} left={left} />;
+  const nextClass = <NextClassCard next={next} onOpen={() => router.push(`/schedule/${next?.id}` as never)} onSchedule={() => router.push('/schedule' as never)} />;
+  const latest = message && (
+    <MessageCard title={message.title} date={dateTimeLabel(message.created_at).split(' · ')[0]} body={message.body}
+      onAll={() => router.push('/messages' as never)} />
+  );
+
   return (
-    <Screen>
+    <Screen wide={wide}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Monogram height={32} color={C.primary} />
         <Text style={{ fontSize: 12, fontWeight: '500', letterSpacing: 3.5, color: C.textMuted, writingDirection: 'ltr' }}>{BRAND.name.toUpperCase()}</Text>
@@ -62,18 +72,9 @@ export default function HomeScreen() {
 
       {!loaded && <Loading />}
 
-      {loaded && (
-        <>
-          <SubscriptionCard plan={plan} used={plan?.plan === 'unlimited' ? usage.booked : usage.charged} left={left} />
-
-          <NextClassCard next={next} onOpen={() => router.push(`/schedule/${next?.id}` as never)} onSchedule={() => router.push('/schedule' as never)} />
-
-          {message && (
-            <MessageCard title={message.title} date={dateTimeLabel(message.created_at).split(' · ')[0]} body={message.body}
-              onAll={() => router.push('/messages' as never)} />
-          )}
-        </>
-      )}
+      {loaded && (wide
+        ? <Split wide first={<>{nextClass}{subscription}</>} second={latest} />
+        : <>{subscription}{nextClass}{latest}</>)}
     </Screen>
   );
 }

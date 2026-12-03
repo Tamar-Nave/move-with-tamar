@@ -31,7 +31,7 @@ export type Recipe = {
 export const recipeCategories = (r: Pick<Recipe, 'category' | 'categories'>): string[] =>
   r.categories?.length ? r.categories : r.category ? [r.category] : [];
 
-export const RECIPE_CATEGORIES = ['ארוחת בוקר', 'צהריים', 'ערב', 'נשנושים', 'אחרי אימון', 'קינוחים'];
+export const RECIPE_CATEGORIES = ['ארוחת בוקר', 'צהריים', 'ערב', 'אחרי אימון', 'קינוחים'];
 
 /** What to select to get a recipe with everything needed to show it (ingredients + their substitutes). */
 export const RECIPE_SELECT = '*, recipe_ingredients(*, ingredient_substitutes(*))';

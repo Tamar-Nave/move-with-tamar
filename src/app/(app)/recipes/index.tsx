@@ -5,14 +5,17 @@ import { Image, Pressable, Text, TextInput, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { RecipeDisclaimer } from '@/components/recipe-disclaimer';
 import { Chip, C, Loading, Muted, Screen, Title } from '@/components/ui';
+import { gridOf, TitleRow } from '@/components/wide-layout';
 import { useAuth } from '@/lib/auth';
 import { RECIPE_CATEGORIES, recipeCategories, type Recipe } from '@/lib/recipes';
 import { supabase } from '@/lib/supabase';
 import { GLASS } from '@/lib/theme';
+import { useWideAdmin } from '@/lib/use-wide-admin';
 
 export default function RecipesScreen() {
   const router = useRouter();
   const { session } = useAuth();
+  const wide = useWideAdmin();
   const [recipes, setRecipes] = useState<Recipe[] | null>(null);
   const [favs, setFavs] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState('');
@@ -52,15 +55,19 @@ export default function RecipesScreen() {
   });
   const usedCategories = RECIPE_CATEGORIES.filter((c) => (recipes ?? []).some((r) => recipeCategories(r).includes(c)));
 
-  return (
-    <Screen>
-      <Title>מתכונים</Title>
+  const searchBox = (
+    <View style={{ ...GLASS.input, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 999, paddingHorizontal: 16, minHeight: 48 }}>
+      <Icon name="search" size={20} color={C.textMuted} />
+      <TextInput value={query} onChangeText={setQuery} placeholder="חיפוש מתכון או מצרך" placeholderTextColor="#8C7C72"
+        accessibilityLabel="חיפוש מתכון או מצרך" style={{ flex: 1, fontSize: 16, color: C.text, textAlign: 'right', minHeight: 44 }} />
+    </View>
+  );
 
-      <View style={{ ...GLASS.input, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 999, paddingHorizontal: 16, minHeight: 48 }}>
-        <Icon name="search" size={20} color={C.textMuted} />
-        <TextInput value={query} onChangeText={setQuery} placeholder="חיפוש מתכון או מצרך" placeholderTextColor="#8C7C72"
-          accessibilityLabel="חיפוש מתכון או מצרך" style={{ flex: 1, fontSize: 16, color: C.text, textAlign: 'right', minHeight: 44 }} />
-      </View>
+  return (
+    <Screen wide={wide}>
+      {wide
+        ? <TitleRow title="מתכונים"><View style={{ width: 420, maxWidth: '100%' }}>{searchBox}</View></TitleRow>
+        : <><Title>מתכונים</Title>{searchBox}</>}
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <Chip label="הכל" selected={filter === 'all'} onPress={() => setFilter('all')} />
@@ -73,11 +80,11 @@ export default function RecipesScreen() {
         <Muted>{filter === 'favorites' ? 'עוד אין מתכונים במועדפים. לוחצים על הלב כדי לשמור מתכון.' : 'לא נמצאו מתכונים.'}</Muted>
       )}
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+      <View style={[{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }, wide ? gridOf(220) : null]}>
         {shown.map((r) => (
           <Pressable key={r.id} accessibilityRole="button" accessibilityLabel={r.title} onPress={() => router.push(`/recipes/${r.id}` as never)}
-            style={{ ...GLASS.card, width: '47%', flexGrow: 1, borderRadius: 24, padding: 6 }}>
-            <View style={{ height: 120, borderRadius: 19, overflow: 'hidden', backgroundColor: '#EFE5D6', alignItems: 'center', justifyContent: 'center' }}>
+            style={{ ...GLASS.card, width: '47%', flexGrow: 1, borderRadius: 24, padding: 6, ...(wide ? { width: 'auto' as const, minWidth: 0 } : null) }}>
+            <View style={{ height: wide ? 150 : 120, borderRadius: 19, overflow: 'hidden', backgroundColor: '#EFE5D6', alignItems: 'center', justifyContent: 'center' }}>
               {r.image_url
                 ? <Image source={{ uri: r.image_url }} style={{ width: '100%', height: '100%' }} resizeMode="cover" accessibilityIgnoresInvertColors />
                 : <Icon name="food" size={34} color="#B7A797" />}

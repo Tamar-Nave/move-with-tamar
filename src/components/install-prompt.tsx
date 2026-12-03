@@ -74,6 +74,9 @@ export function InstallPrompt({ dismissible }: { dismissible?: boolean }) {
       ) : (
         <Muted>בתפריט הדפדפן (שלוש הנקודות למעלה), בוחרים "התקנת אפליקציה" או "הוספה למסך הבית".</Muted>
       )}
+      <Text style={{ fontSize: 14.5, fontWeight: '700', lineHeight: 22, color: C.text, textAlign: 'right' }}>
+        אחרי ההוספה סוגרים את הדפדפן ופותחים את האפליקציה מהאייקון שבמסך הבית. רק שם מפעילים התראות (באייפון מתחברים שם שוב).
+      </Text>
       <Btn label="כבר הוספתי" variant="secondary" onPress={() => { remember(DONE_KEY); setDone(true); }} />
       {dismissible && <Btn label="לא עכשיו" variant="secondary" onPress={dismiss} />}
     </Card>

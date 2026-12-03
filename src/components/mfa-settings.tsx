@@ -27,6 +27,7 @@ export function MfaSettings() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [confirmingOff, setConfirmingOff] = useState(false);
 
   async function refresh() {
     const factor = await getTotpFactor();
@@ -69,6 +70,7 @@ export function MfaSettings() {
     setError(null);
     try {
       await unenrollTotp(factorId);
+      setConfirmingOff(false);
       setMsg('אימות דו-שלבי בוטל.');
       await refresh();
     } catch {
@@ -123,7 +125,22 @@ export function MfaSettings() {
         </View>
       )}
 
-      {factorId && !enrolling && <Btn label="כיבוי אימות דו-שלבי" variant="secondary" busy={busy} onPress={remove} />}
+      {factorId && !enrolling && !confirmingOff && (
+        <Btn label="כיבוי אימות דו-שלבי" variant="secondary" onPress={() => { setError(null); setMsg(null); setConfirmingOff(true); }} />
+      )}
+
+      {/* the database gives admin rights only after the code (migration 030), so turning this off is never one tap */}
+      {factorId && !enrolling && confirmingOff && (
+        <>
+          <View style={{ backgroundColor: '#F5E7CF', borderRadius: 18, padding: 14 }}>
+            <Text style={{ fontSize: 14, fontWeight: '700', lineHeight: 22, color: C.warning, textAlign: 'right' }}>
+              בלי אימות לא יהיו לך הרשאות ניהול. לכבות?
+            </Text>
+          </View>
+          <Btn label="ביטול" disabled={busy} onPress={() => setConfirmingOff(false)} />
+          <Btn label="כן, לכבות" variant="danger" busy={busy} onPress={remove} />
+        </>
+      )}
     </Card>
   );
 }

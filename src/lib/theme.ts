@@ -74,6 +74,7 @@ export const BADGE_TONES = {
   green: { bg: '#E6EEDF', fg: '#42593C' },
   orange: { bg: '#F6DFD2', fg: '#8E4526' },
   red: { bg: '#F5E7CF', fg: '#85561A' }, // "needs action": amber, so it never looks like the brand colour
+  alert: { bg: '#F8E0DA', fg: '#8E3422' }, // the missing parent approval: red, as the owner asked
   brand: { bg: '#F1E0CF', fg: BRAND.colors.primaryDark },
   gray: { bg: '#EBE5DA', fg: '#6E6058' },
 } as const;

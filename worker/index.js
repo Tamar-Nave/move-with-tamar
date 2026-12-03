@@ -150,6 +150,7 @@ async function sendDueNotifications(env) {
   const rows = await res.json();
   const vapid = { subject: env.SITE_URL, publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY };
 
+  const gone = []; // devices that unsubscribed
   for (const r of rows) {
     try {
       const payload = await buildPushPayload(
@@ -159,13 +160,22 @@ async function sendDueNotifications(env) {
       );
       const push = await fetch(r.sub_endpoint, payload);
       if (push.status === 404 || push.status === 410) {
-        // The device unsubscribed: forget it.
-        await rpc(env, 'drop_push_subscription', { p_secret: env.CRON_SECRET, p_endpoint: r.sub_endpoint });
+        gone.push(r.sub_endpoint);
       } else if (!push.ok) {
         console.log('push rejected', push.status);
       }
     } catch (err) {
       console.log('push error', String(err));
+    }
+  }
+  // Forget them only after everything was sent: each of these is one more outgoing call out of the 50 a run may make,
+  // so they must never come at the expense of a notification. Whatever doesn't fit is removed another time.
+  for (const endpoint of gone) {
+    try {
+      await rpc(env, 'drop_push_subscription', { p_secret: env.CRON_SECRET, p_endpoint: endpoint });
+    } catch (err) {
+      console.log('drop failed', String(err));
+      break;
     }
   }
 }

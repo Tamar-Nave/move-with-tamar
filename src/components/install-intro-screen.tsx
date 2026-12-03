@@ -54,9 +54,12 @@ export function InstallIntroScreen({ onContinue }: { onContinue: () => void }) {
               בתפריט הדפדפן (שלוש הנקודות למעלה), בוחרים &quot;התקנת אפליקציה&quot; או &quot;הוספה למסך הבית&quot;.
             </Muted>
           )}
+          <Text style={{ fontSize: 15, fontWeight: '700', color: C.text, textAlign: 'center', lineHeight: 22 }}>
+            אחרי ההוספה סוגרים את הדפדפן, פותחים את האפליקציה מהאייקון שבמסך הבית, ורק שם מתחברים ומפעילים התראות.
+          </Text>
         </View>
 
-        <Btn label="המשך לכניסה" variant="secondary" onPress={onContinue} />
+        <Btn label="המשך בדפדפן בלי להוסיף" variant="secondary" onPress={onContinue} />
       </View>
     </View>
   );

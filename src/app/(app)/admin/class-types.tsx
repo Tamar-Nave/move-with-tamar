@@ -4,17 +4,20 @@ import { Pressable, Text, View } from 'react-native';
 
 import { ClassTypeBadge } from '@/components/class-type-badge';
 import { Field } from '@/components/field';
+import { Split } from '@/components/wide-layout';
 import { LinkBtn } from '@/components/recipe-parts';
 import { BackLink, Btn, Card, C, ErrorText, Label, Loading, Muted, Screen, Title } from '@/components/ui';
 import { CLASS_TYPE_COLORS, type ClassTypeRow } from '@/lib/class-types';
 import { friendlyDbError } from '@/lib/classes';
 import { supabase } from '@/lib/supabase';
+import { useWideAdmin } from '@/lib/use-wide-admin';
 
 type Draft = { id: string | null; name: string; description: string; color: string; reminder_note: string; is_active: boolean };
-const EMPTY: Draft = { id: null, name: '', description: '', color: CLASS_TYPE_COLORS[4], reminder_note: '', is_active: true };
+const EMPTY: Draft = { id: null, name: '', description: '', color: CLASS_TYPE_COLORS[6] /* sage */, reminder_note: '', is_active: true };
 
 export default function ClassTypesScreen() {
   const router = useRouter();
+  const wide = useWideAdmin();
   const [types, setTypes] = useState<ClassTypeRow[] | null>(null);
   const [usage, setUsage] = useState<Record<string, number>>({});
   const [editing, setEditing] = useState<Draft | null>(null);
@@ -79,14 +82,15 @@ export default function ClassTypesScreen() {
   }
 
   return (
-    <Screen>
-      <BackLink label="חזרה לניהול" onPress={back} />
+    <Screen wide={wide}>
+      {!wide && <BackLink label="חזרה לניהול" onPress={back} />}
       <Title>סוגי אימונים</Title>
       <Muted>הסוגים שנבחרים בעת הוספת אימון. שם, צבע ותיאור מוצגים בלו״ז של המתאמנות.</Muted>
       {msg && <Text accessibilityLiveRegion="polite" style={{ color: C.success, textAlign: 'right' }}>{msg}</Text>}
       {error && <ErrorText>{error}</ErrorText>}
       {!types && !error && <Loading />}
 
+      <Split wide={wide} first={<>
       {types?.map((t) => (
         <Card key={t.id} style={{ borderRightWidth: 6, borderRightColor: t.color, opacity: t.is_active ? 1 : 0.65 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -105,6 +109,7 @@ export default function ClassTypesScreen() {
 
       {types && !editing && <Btn label="+ סוג אימון חדש" onPress={() => { setMsg(null); setError(null); setEditing({ ...EMPTY }); }} />}
 
+      </>} second={<>
       {editing && (
         <Card style={{ gap: 12 }}>
           <Label>{editing.id ? 'עריכת סוג אימון' : 'סוג אימון חדש'}</Label>
@@ -134,6 +139,7 @@ export default function ClassTypesScreen() {
           ) : null}
         </Card>
       )}
+      </>} />
     </Screen>
   );
 }

@@ -1,16 +1,19 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
 import { NativePickerInput } from '@/components/form-inputs';
+import { Split } from '@/components/wide-layout';
 import { BackLink, Btn, Card, Chip, C, Disclosure, ErrorText, IconBtn, Label, Muted, Screen, Title } from '@/components/ui';
 import { parseClassQuick, type ClassTypeRow } from '@/lib/class-types';
+import { fetchRoster, spotsTaken, waitlistCount, type ClassRow } from '@/lib/classes';
 import { CLASS_DEFAULTS, defaultCancelHours, defaultReminderMinutes, isMorningClass } from '@/lib/defaults';
-import { addDays, dateTimeLabel, dayLong, dayMonthLabel, israelToDate, startOfWeek, todayYmd } from '@/lib/dates';
+import { addDays, dateTimeLabel, dayLong, dayMonthLabel, israelToDate, startOfWeek, timeLabel, todayYmd, ymdOf } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
 import { GLASS } from '@/lib/theme';
+import { useWideAdmin } from '@/lib/use-wide-admin';
 
-type OpenMode = 'weekly' | 'now' | 'before' | 'custom';
+type OpenMode = 'keep' | 'weekly' | 'now' | 'before' | 'custom'; // keep: only when editing
 
 /** When registration opens for the class on `classYmd` (week index i = repeated weeks). */
 function opensAt(mode: OpenMode, classYmd: string, start: Date, customDate: string, customTime: string, beforeDays: number, i: number): Date {
@@ -21,6 +24,7 @@ function opensAt(mode: OpenMode, classYmd: string, start: Date, customDate: stri
 }
 
 function openModeShort(mode: OpenMode, beforeDays: number): string {
+  if (mode === 'keep') return 'כמו שנקבע';
   if (mode === 'weekly') return 'ברירת מחדל';
   if (mode === 'now') return 'מיד';
   if (mode === 'custom') return 'ידנית';
@@ -28,14 +32,26 @@ function openModeShort(mode: OpenMode, beforeDays: number): string {
 }
 
 export default function NewClassScreen() {
+  const params = useLocalSearchParams<{ date?: string; edit?: string }>();
+  const fromDay = /^\d{4}-\d{2}-\d{2}$/.test(params.date ?? '') ? params.date! : null; // opened from a day in the schedule
+  const editId = /^[\w-]+$/.test(params.edit ?? '') ? params.edit! : null; // changing a class that already exists
+  // a fresh form whenever what it is about changes
+  return <ClassForm key={editId ?? fromDay ?? 'new'} fromDay={fromDay} editId={editId} />;
+}
+
+function ClassForm({ fromDay, editId }: { fromDay: string | null; editId: string | null }) {
   const router = useRouter();
+  const wide = useWideAdmin();
+  // when editing: the class as it is now, and who is in it
+  const [original, setOriginal] = useState<{ cls: ClassRow; taken: number; waiting: number } | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [types, setTypes] = useState<ClassTypeRow[] | null>(null); // the studio's active class types
   const [typeId, setTypeId] = useState<string | null>(null);
-  const [date, setDate] = useState(addDays(todayYmd(), 1));
+  const [date, setDate] = useState(() => fromDay ?? addDays(todayYmd(), 1));
   const [time, setTime] = useState('19:00');
   const [duration, setDuration] = useState(50);
-  const [capacity, setCapacity] = useState(12);
-  const [openMode, setOpenMode] = useState<OpenMode>('weekly');
+  const [capacity, setCapacity] = useState<number>(CLASS_DEFAULTS.capacity);
+  const [openMode, setOpenMode] = useState<OpenMode>(editId ? 'keep' : 'weekly');
   const [beforeDays, setBeforeDays] = useState(1);
   const [customDate, setCustomDate] = useState(todayYmd());
   const [customTime, setCustomTime] = useState('20:00');
@@ -54,9 +70,32 @@ export default function NewClassScreen() {
     supabase.from('class_types').select('*').eq('is_active', true).order('created_at').then(({ data }) => {
       const list = (data as ClassTypeRow[] | null) ?? [];
       setTypes(list);
-      setTypeId((cur) => cur ?? list[0]?.id ?? null);
+      if (!editId) setTypeId((cur) => cur ?? list[0]?.id ?? null);
     });
-  }, []);
+  }, [editId]);
+
+  useEffect(() => {
+    if (!editId) return;
+    let gone = false;
+    (async () => {
+      const [found, roster] = await Promise.all([supabase.from('classes').select('*').eq('id', editId).single(), fetchRoster(editId)]);
+      if (gone) return;
+      const c = found.data as ClassRow | null;
+      if (!c) { setLoadError(true); return; }
+      const start = new Date(c.starts_at);
+      setTypeId(c.type_id ?? null);
+      setDate(ymdOf(start));
+      setTime(timeLabel(start));
+      setDuration(c.duration_min);
+      setCapacity(c.capacity);
+      setCancelOverride(c.cancel_hours_before);
+      setReminderOverride(c.reminder_minutes_before);
+      setWaitMinutes(c.waitlist_confirm_minutes);
+      setNotes(c.notes ?? '');
+      setOriginal({ cls: c, taken: spotsTaken(roster), waiting: waitlistCount(roster) });
+    })();
+    return () => { gone = true; };
+  }, [editId]);
   const type = types?.find((t) => t.id === typeId);
 
   function applyQuick() {
@@ -90,8 +129,30 @@ export default function NewClassScreen() {
     `חזרה: ${repeatWeeks ? `${repeatWeeks} שבועות` : 'ללא'}${notes.trim() ? ' · יש הערה' : ''}`;
 
   let openPreview = '';
-  if (validDate && validCustom) {
+  if (openMode === 'keep') openPreview = original?.cls.registration_opens_at ?? '';
+  else if (validDate && validCustom) {
     openPreview = opensAt(openMode, date, israelToDate(date, time), customDate, customTime, beforeDays, 0).toISOString();
+  }
+  const moved = !!original && validDate && israelToDate(date, time).getTime() !== Date.parse(original.cls.starts_at);
+  const inClass = original ? original.taken + original.waiting : 0;
+  const backToClass = () => router.navigate(`/schedule/${editId}` as never);
+
+  async function saveChanges() {
+    if (!original || !typeId) { setMessage({ ok: false, text: 'בחרי סוג אימון.' }); return; }
+    setBusy(true);
+    setMessage(null);
+    const start = israelToDate(date, time);
+    const { error } = await supabase.from('classes').update({
+      type_id: typeId, starts_at: start.toISOString(), duration_min: duration, capacity,
+      cancel_hours_before: cancelHours, reminder_minutes_before: reminderMinutes,
+      waitlist_confirm_minutes: waitMinutes, notes: notes.trim() || null,
+      // the opening time is written only when she chose a new one
+      ...(openMode === 'keep' ? {} : { registration_opens_at: opensAt(openMode, date, start, customDate, customTime, beforeDays, 0).toISOString() }),
+    }).eq('id', editId);
+    setBusy(false);
+    if (error) { setMessage({ ok: false, text: 'לא הצלחנו לשמור את השינויים. נסי שוב.' }); return; }
+    setMessage({ ok: true, text: '✓ השינויים נשמרו.' });
+    setTimeout(backToClass, 1100);
   }
 
   async function create() {
@@ -113,15 +174,24 @@ export default function NewClassScreen() {
     if (error) { setMessage({ ok: false, text: 'לא הצלחנו לשמור את האימון. נסי שוב.' }); return; }
     setMessage({ ok: true, text: rows.length === 1 ? '✓ האימון נוסף ללו״ז.' : `✓ ${rows.length} אימונים נוספו ללו״ז.` });
     // Leave a moment to read the confirmation, then back to the admin list (not just back() — a direct link here has no history to pop).
-    setTimeout(() => (router.canGoBack() ? router.back() : router.replace('/admin' as never)), 1100);
+    setTimeout(() => {
+      if (fromDay) router.navigate('/schedule' as never);
+      else if (router.canGoBack()) router.back();
+      else router.replace('/admin' as never);
+    }, 1100);
   }
 
   return (
-    <Screen>
-      <BackLink label="חזרה לניהול" onPress={() => (router.canGoBack() ? router.back() : router.replace('/admin' as never))} />
-      <Title>אימון חדש</Title>
+    <Screen wide={wide}>
+      {editId ? <BackLink label="חזרה לאימון" onPress={backToClass} />
+        : !wide && <BackLink label="חזרה לניהול" onPress={() => (router.canGoBack() ? router.back() : router.replace('/admin' as never))} />}
+      <Title>{editId ? 'עריכת אימון' : 'אימון חדש'}</Title>
+      {loadError && <ErrorText>לא הצלחנו לטעון את האימון.</ErrorText>}
+      {!!editId && !original && !loadError && <Muted>טוענת את האימון…</Muted>}
 
-      <Card style={{ gap: 8 }}>
+      <Split wide={wide} first={<>
+
+      {!editId && <Card style={{ gap: 8 }}>
         <Label>מילוי מהיר</Label>
         <Muted>כתבי או הקליטי (במיקרופון של המקלדת) משפט אחד, והטופס יתמלא. הסוג מזוהה מול סוגי האימונים שהגדרת. למשל: "{types?.[0]?.name ?? 'SCULPT'} שלישי ב־19:00, 10 משתתפות, כל שבוע".</Muted>
         <TextInput value={quickText} onChangeText={setQuickText} accessibilityLabel="מילוי מהיר של האימון" multiline placeholderTextColor="#8C7C72"
@@ -135,7 +205,7 @@ export default function NewClassScreen() {
             <Muted>בדקי את הטופס למטה לפני השמירה.</Muted>
           </View>
         )}
-      </Card>
+      </Card>}
 
       <Card style={{ gap: 16 }}>
         <View style={{ gap: 8 }}>
@@ -181,10 +251,13 @@ export default function NewClassScreen() {
         </View>
       </Card>
 
-      <Disclosure title="הגדרות נוספות" summary={advancedSummary}>
+      </>} second={<>
+      {/* the key re-reads defaultOpen once we know this is the computer layout */}
+      <Disclosure key={String(wide)} defaultOpen={wide} title="הגדרות נוספות" summary={advancedSummary}>
         <View style={{ gap: 6 }}>
           <Label>מתי ההרשמה נפתחת</Label>
           <Wrap>
+            {editId && <Chip label="כמו שנקבע" selected={openMode === 'keep'} onPress={() => setOpenMode('keep')} />}
             <Chip label="ברירת מחדל (חמישי 20:00)" selected={openMode === 'weekly'} onPress={() => setOpenMode('weekly')} />
             <Chip label="מיד" selected={openMode === 'now'} onPress={() => setOpenMode('now')} />
             <Chip label="לפני האימון" selected={openMode === 'before'} onPress={() => setOpenMode('before')} />
@@ -222,11 +295,11 @@ export default function NewClassScreen() {
           <Stepper value={waitMinutes} onChange={setWaitMinutes} min={5} max={120} step={1} label="דקות" />
         </View>
 
-        <View style={{ gap: 4 }}>
+        {!editId && <View style={{ gap: 4 }}>
           <Label>חזרה על האימון (שבועות נוספים)</Label>
           <Stepper value={repeatWeeks} onChange={setRepeatWeeks} min={0} max={12} label="שבועות" />
           <Muted>0 = בלי חזרה, רק האימון הזה.</Muted>
-        </View>
+        </View>}
 
         <View style={{ gap: 6 }}>
           <Label>הערות (אופציונלי)</Label>
@@ -236,7 +309,18 @@ export default function NewClassScreen() {
       </Disclosure>
 
       {message && (message.ok ? <Text style={{ color: C.success, textAlign: 'right' }}>{message.text}</Text> : <ErrorText>{message.text}</ErrorText>)}
-      <Btn label={totalClasses > 1 ? `הוספת ${totalClasses} אימונים` : 'הוספת האימון'} busy={busy} disabled={!validDate || !validCustom || !typeId} onPress={create} />
+      {original && moved && inClass > 0 && (
+        <Text style={{ fontSize: 14, lineHeight: 22, color: C.warning, textAlign: 'right' }}>
+          המועד משתנה, ויש {inClass === 1 ? 'מתאמנת אחת' : `${inClass} מתאמנות`} באימון הזה. הן יקבלו התראה על המועד החדש. מי שהוסיפה את האימון ליומן צריכה לעדכן שם בעצמה.
+        </Text>
+      )}
+      {original && capacity < original.taken && (
+        <Text style={{ fontSize: 14, lineHeight: 22, color: C.warning, textAlign: 'right' }}>כבר רשומות {original.taken}. כולן נשארות, והאימון יוצג כמלא.</Text>
+      )}
+      {editId
+        ? <Btn label="שמירת השינויים" busy={busy} disabled={!original || !validDate || !validCustom || !typeId} onPress={saveChanges} />
+        : <Btn label={totalClasses > 1 ? `הוספת ${totalClasses} אימונים` : 'הוספת האימון'} busy={busy} disabled={!validDate || !validCustom || !typeId} onPress={create} />}
+      </>} />
     </Screen>
   );
 }
@@ -246,10 +330,23 @@ function Wrap({ children }: { children: React.ReactNode }) {
 }
 
 function Stepper({ value, onChange, min, max, step = 1, label }: { value: number; onChange: (n: number) => void; min: number; max: number; step?: number; label: string }) {
+  // What is being typed. null = show the value. A number outside the range waits until she leaves the field.
+  const [typed, setTyped] = useState<string | null>(null);
+  const type = (t: string) => {
+    const digits = t.replace(/\D/g, '').slice(0, 3);
+    setTyped(digits);
+    const n = Number(digits);
+    if (digits && n >= min && n <= max) onChange(n);
+  };
+  const leave = () => {
+    if (typed) onChange(Math.min(max, Math.max(min, Number(typed))));
+    setTyped(null);
+  };
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <IconBtn icon="remove" label={`הפחתת ${label}`} onPress={() => onChange(Math.max(min, value - step))} />
-      <Text accessibilityLabel={`${value} ${label}`} style={{ fontSize: 17, fontWeight: '600', minWidth: 30, textAlign: 'center', color: C.text }}>{value}</Text>
+      <TextInput accessibilityLabel={label} value={typed ?? String(value)} onChangeText={type} onBlur={leave} inputMode="numeric" keyboardType="number-pad" selectTextOnFocus
+        style={{ ...GLASS.input, width: 56, minHeight: 42, paddingHorizontal: 4, fontSize: 17, fontWeight: '600', textAlign: 'center', color: C.text }} />
       <IconBtn icon="add" label={`הוספת ${label}`} onPress={() => onChange(Math.min(max, value + step))} />
     </View>
   );

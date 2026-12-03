@@ -17,23 +17,29 @@ A 34-second walkthrough of the app. It was built in code with HyperFrames from t
 **For members**
 - Sign in with an emailed one-time code or a password
 - Weekly schedule, class page with participant avatars, one-tap registration and cancellation
-- Automatic waitlist: when a spot opens, the first person in line gets a time-limited offer
+- Automatic waitlist: when a spot opens, the next person in line who has an entry left gets a time-limited offer
 - Add a class to Google Calendar, Apple Calendar or another calendar app (`.ics`), choosing once
 - Subscription status, entries used this month, "my bookings" (upcoming and past)
 - Monthly progress: attended classes, a weekly streak and an achievement badge
 - Health declaration: save the blank Ministry of Health form and see when it was approved
 - Recipe library with search, categories, favourites, nutrition values and ingredient substitutes
-- Push notifications: class reminders, studio announcements, waitlist offers, cancellations
+- Push notifications: registration opening, class reminders, schedule changes, waitlist offers, cancellations, studio announcements and birthday greetings
+- Approval of the studio terms and privacy policy, asked again when the owner publishes a version that requires it
+- Personal details page: photo, name, phone and date of birth
 - Install prompt for Android and iOS home screens
 
 **For the studio owner (admin)**
 - Create classes from a free-text sentence (a Hebrew parser fills the form, including several days at once)
-- Manage members, subscriptions (unlimited or 8 entries per calendar month), freezes and payment tracking
-- Attendance, manual booking and cancellation, announcements from templates
+- Manage members, subscriptions (unlimited, 8 entries or a personal number per calendar month), freezes and payment tracking
+- Renew next month's memberships for everyone in one step
+- Member history: entries used, upcoming and past bookings, cancellations, payments and earlier memberships
+- Edit existing classes, attendance, manual booking and cancellation, announcements from templates
 - Custom class types with their own name, colour and reminder note
 - Health declaration tracking: only the approval and its date are stored, never the filled form
+- Edit the terms and privacy policy in the app, with every version kept; a flag for minors who still need parental consent
 - Recipe editor with photo upload, structured ingredients, nutrition from a built-in food database and suggested substitutes
 - A calendar feed of all studio classes, for Google Calendar
+- Desktop layout for the admin screens: side menu, full-week schedule and two-column pages
 - Two-factor authentication (TOTP) for the admin account
 
 ## Tech stack
@@ -63,11 +69,11 @@ The business rules live in the database, not in the client. Booking, cancellatio
 Real members' data is involved, so this was treated as a requirement and not an afterthought.
 
 - **Authorization in the database:** RLS on every table, explicit `auth.uid()` checks inside privileged functions, and a privacy rule that members see each other only by first name and photo
-- **MFA (TOTP)** for the admin account, with a challenge screen between login and the app
+- **MFA (TOTP)** for the admin account, with a challenge screen between login and the app, and required by the database for admin actions
 - **Audit log:** every change to bookings, memberships and payments is recorded automatically by triggers, readable by the admin only, kept for 90 days
 - **Transport:** HSTS and related security headers on both the Worker responses and the static files
 - **Secrets:** only public keys (Supabase publishable key, VAPID public key) are in the repository. The VAPID private key and the cron secret live in Cloudflare, and the database stores only a hash of the cron secret
-- **Review process:** read-only reviewer agents for authentication, authorization, cryptography, hashing and privacy (`.claude/agents/`) were run before release, and their findings were fixed
+- **Review process:** read-only reviewer agents for authentication, authorization, cryptography, hashing and privacy (`.claude/agents/`) were run before the first release, and their findings were fixed
 
 ## Project layout
 
@@ -76,7 +82,11 @@ src/app/          screens (Expo Router): home, schedule, recipes, admin, profile
 src/components/   shared UI and design system, MFA settings, notification settings, install prompt
 src/lib/          Supabase client, auth, dates (Israel time), classes, members, progress, recipes, calendar, push, theme
 worker/           Cloudflare Worker (static assets, calendar files and feeds, notification cron)
-supabase/migrations/   database schema and policies, numbered 001 to 023
+supabase/migrations/   database schema and policies, numbered 001 to 034
+supabase/rollback/     undo scripts for the later migrations
+supabase/checks/       read-only check that the database matches the migrations
+supabase/tools/        one-off maintenance queries
+backup/           weekly backup script and restore guide
 public/           PWA manifest, service worker, icons, security headers, blank health form
 design/           wireframes
 ```

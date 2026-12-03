@@ -26,6 +26,10 @@ export function computeProgress(attendedStarts: string[], today: string = todayY
 /** An unlimited plan earns "מצטיינת" from this many attended classes in a month. */
 export const UNLIMITED_EXCELLENT = 10;
 
+/** How many attended classes this month earn "מצטיינת" on a plan. */
+export const neededForExcellent = (plan: NonNullable<GoalPlan>): number =>
+  plan.plan === 'unlimited' ? UNLIMITED_EXCELLENT : Math.ceil(plan.entries_per_month * 0.75);
+
 /** "מצטיינת": 75% or more of an 8-entry card, or 10 classes on an unlimited plan. Starts over every month, because `month` does. */
 export function isExcellent(p: Progress, plan: GoalPlan): boolean {
   if (!plan) return false;

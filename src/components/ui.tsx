@@ -11,12 +11,13 @@ import { BADGE_TONES, GLASS, TAB_BAR_GAP, TAB_BAR_HEIGHT } from '@/lib/theme';
 
 export const C = BRAND.colors;
 
-export function Screen({ children }: { children: ReactNode }) {
+/** `wide`: a page of the admin's computer layout, which may use more than the phone column. */
+export function Screen({ children, wide }: { children: ReactNode; wide?: boolean }) {
   return (
     <SafeAreaView style={[{ flex: 1 }, GLASS.screen]}>
       <ScrollView contentContainerStyle={{ alignItems: 'center' }} keyboardShouldPersistTaps="handled">
         {/* the bottom padding keeps the last item above the floating tab bar */}
-        <View style={{ width: '100%', maxWidth: 520, padding: 20, paddingBottom: TAB_BAR_HEIGHT + TAB_BAR_GAP * 2 + 12, gap: 14 }}>{children}</View>
+        <View style={{ width: '100%', maxWidth: wide ? 1100 : 520, padding: 20, paddingBottom: TAB_BAR_HEIGHT + TAB_BAR_GAP * 2 + 12, gap: 14 }}>{children}</View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -88,7 +89,7 @@ export function Chip({ label, selected, onPress }: { label: string; selected?: b
   );
 }
 
-export function Badge({ label, tone }: { label: string; tone: 'green' | 'orange' | 'red' | 'brand' | 'gray' }) {
+export function Badge({ label, tone }: { label: string; tone: 'green' | 'orange' | 'red' | 'alert' | 'brand' | 'gray' }) {
   const t = BADGE_TONES[tone];
   return (
     <View style={{ backgroundColor: t.bg, paddingHorizontal: 11, paddingVertical: 4, borderRadius: 999 }}>

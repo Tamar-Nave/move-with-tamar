@@ -20,16 +20,21 @@ export function ProfileHeader({ name, initials, avatarUrl, subtitle, excellent }
       <View style={{ flex: 1, gap: 4 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 10, rowGap: 6 }}>
           <Text style={s.name}>{name}</Text>
-          {excellent && (
-            // the moving shine is added in web-setup.ts
-            <View style={s.badge} {...({ dataSet: { shine: '1' } } as object)}>
-              <Icon name="star" color="#5A3A06" size={13} />
-              <Text style={s.badgeText}>מצטיינת</Text>
-            </View>
-          )}
+          {excellent && <ExcellentBadge />}
         </View>
         <Text style={s.subtitle}>{subtitle}</Text>
       </View>
+    </View>
+  );
+}
+
+/** The gold "מצטיינת" tag (the member's profile, and the admin's members screens). */
+export function ExcellentBadge() {
+  return (
+    // the moving shine is added in web-setup.ts
+    <View style={s.badge} {...({ dataSet: { shine: '1' } } as object)}>
+      <Icon name="star" color="#5A3A06" size={13} />
+      <Text style={s.badgeText}>מצטיינת</Text>
     </View>
   );
 }

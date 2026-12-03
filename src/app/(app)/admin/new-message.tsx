@@ -3,13 +3,15 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { Field } from '@/components/field';
+import { Split } from '@/components/wide-layout';
 import { C, BackLink, Btn, Chip, ErrorText, Label, Muted, Screen, Title } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
+import { useWideAdmin } from '@/lib/use-wide-admin';
 
 const AUDIENCES = [
   { value: 'all', label: 'כל המתאמנות' },
   { value: 'unlimited', label: 'מנוי ללא הגבלה' },
-  { value: 'monthly_8', label: 'מנוי 8 כניסות' },
+  { value: 'monthly_8', label: 'מנוי כניסות' },
 ];
 
 // Ready-made messages. Text in [square brackets] must be filled in before sending.
@@ -33,6 +35,7 @@ const TEMPLATES = [
 
 export default function NewMessageScreen() {
   const router = useRouter();
+  const wide = useWideAdmin();
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [audience, setAudience] = useState('all');
@@ -53,9 +56,11 @@ export default function NewMessageScreen() {
   }
 
   return (
-    <Screen>
-      <BackLink label="חזרה לניהול" onPress={() => (router.canGoBack() ? router.back() : router.replace('/admin' as never))} />
+    <Screen wide={wide}>
+      {!wide && <BackLink label="חזרה לניהול" onPress={() => (router.canGoBack() ? router.back() : router.replace('/admin' as never))} />}
       <Title>הודעה חדשה</Title>
+
+      <Split wide={wide} card first={<>
 
       <Label>תבניות מוכנות (לחצי כדי למלא)</Label>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -65,6 +70,7 @@ export default function NewMessageScreen() {
         ))}
       </View>
 
+      </>} second={<>
       <Label>למי לשלוח?</Label>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {AUDIENCES.map((a) => <Chip key={a.value} label={a.label} selected={audience === a.value} onPress={() => setAudience(a.value)} />)}
@@ -75,6 +81,7 @@ export default function NewMessageScreen() {
       <Muted>המתאמנות לא יכולות להגיב להודעה.</Muted>
       {msg && (msg.ok ? <Text style={{ color: C.success, textAlign: 'right' }}>{msg.text}</Text> : <ErrorText>{msg.text}</ErrorText>)}
       <Btn label="שליחה" busy={busy} disabled={!title.trim() || !body.trim() || hasPlaceholders} onPress={send} />
+      </>} />
     </Screen>
   );
 }

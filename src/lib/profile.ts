@@ -13,6 +13,12 @@ async function compressImage(file: File, max = 480): Promise<Blob> {
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('compress failed'))), 'image/jpeg', 0.85));
 }
 
+/** Deletes the photo file itself, so the old link stops working (her own file only, by the storage policy). */
+export async function deleteAvatarFile(userId: string): Promise<boolean> {
+  const { error } = await supabase.storage.from(BUCKET).remove([`${userId}.jpg`]);
+  return !error;
+}
+
 /** Every member's photo lives at "<their own id>.jpg" — storage policies only let her overwrite her own file. */
 export async function uploadAvatar(file: File, userId: string): Promise<string> {
   const blob = await compressImage(file);

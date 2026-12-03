@@ -6,10 +6,10 @@ import { Ring, RingCaption, RingCard } from '@/components/ring-card';
 import { Badge, Btn, C, Card, Muted } from '@/components/ui';
 import { classColor, classLabel, type ClassRow } from '@/lib/classes';
 import { dayLong, shortDate, timeLabel, ymdOf } from '@/lib/dates';
-import { PLAN_LABEL } from '@/lib/members';
+import { planLabel, type PlanKey } from '@/lib/plans';
 import { GLASS, tintOf, webOnly } from '@/lib/theme';
 
-export type HomePlan = { plan: keyof typeof PLAN_LABEL; ends_on: string };
+export type HomePlan = { plan: PlanKey; entries_per_month: number; ends_on: string };
 
 /**
  * `used` = entries taken this month (every registration, future ones included).
@@ -34,7 +34,7 @@ export function SubscriptionCard({ plan, used, left }: { plan: HomePlan | null; 
           <RingCaption>כניסות שנוצלו</RingCaption>
         </>
       )}>
-      <Text style={{ fontSize: 14, color: C.textMuted, textAlign: 'right' }}>{PLAN_LABEL[plan.plan]}</Text>
+      <Text style={{ fontSize: 14, color: C.textMuted, textAlign: 'right' }}>{planLabel(plan)}</Text>
       <Text style={{ fontSize: 13, color: C.textMuted, textAlign: 'right' }}>פעיל עד {shortDate(plan.ends_on)}</Text>
     </RingCard>
   );
@@ -81,7 +81,7 @@ export function MessageCard({ title, date, body, onAll }: { title: string; date:
       ...webOnly({ backgroundImage: 'linear-gradient(160deg, #FFF9F3 0%, #F9EBDD 100%)', boxShadow: '0 12px 28px rgba(166,78,55,0.14)' }),
     }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <View style={[{ width: 36, height: 36, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' }, GLASS.primary]}>
+        <View style={{ width: 36, height: 36, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: '#5A6E5C', ...webOnly({ backgroundImage: 'linear-gradient(135deg, #5A6E5C 0%, #6F8571 100%)', boxShadow: '0 8px 16px rgba(90,110,92,0.28)' }) }}>
           <Icon name="megaphone" color="#fff" size={19} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>

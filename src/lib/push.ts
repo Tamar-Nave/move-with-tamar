@@ -35,11 +35,15 @@ export async function getPushState(): Promise<PushState> {
   return sub && Notification.permission === 'granted' ? 'on' : 'off';
 }
 
+/** An app opened from the home screen of an iPhone: its notification switch is in the phone's settings. */
+export const isInstalledIos = () => !!(isIos() && isStandalone());
+
 export async function enablePush(): Promise<PushState> {
-  const reg = await navigator.serviceWorker.register('/sw.js');
-  await navigator.serviceWorker.ready;
+  // First thing, straight from the tap: Safari may not show the question after other waiting.
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') return permission === 'denied' ? 'denied' : 'off';
+  const reg = await navigator.serviceWorker.register('/sw.js');
+  await navigator.serviceWorker.ready;
 
   const sub =
     (await reg.pushManager.getSubscription()) ??

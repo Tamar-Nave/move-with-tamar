@@ -5,7 +5,7 @@ import { Icon } from '@/components/icon';
 import { Badge, C, Card } from '@/components/ui';
 import { classColor, classDescription, classLabel, type ClassRow } from '@/lib/classes';
 import { dayLong, dayMonthLabel, dayNumber, dayShort, timeLabel, weekRangeLabel, ymdOf } from '@/lib/dates';
-import { GLASS, tintOf, webOnly } from '@/lib/theme';
+import { BADGE_TONES, GLASS, tintOf, webOnly } from '@/lib/theme';
 
 export type BadgeSpec = { label: string; tone: 'green' | 'orange' | 'brand' | 'gray' };
 
@@ -74,6 +74,29 @@ export function ClassListItem({ cls, taken, badge, registered, onPress }: {
           <Text style={{ fontSize: 12.5, color: C.textMuted, textAlign: 'right' }}>{taken != null ? `${taken} מתוך ${cls.capacity}` : ' '}</Text>
         </View>
         <View style={{ maxWidth: 112 }}><Badge label={badge.label} tone={badge.tone} /></View>
+      </Card>
+    </Pressable>
+  );
+}
+
+/** The same class inside a day column of the computer's week view. */
+export function WeekClassCard({ cls, taken, badge, registered, onPress }: {
+  cls: ClassRow; taken: number | null; badge: BadgeSpec; registered: boolean; onPress: () => void;
+}) {
+  const frame: ViewStyle = registered ? { borderWidth: 2, borderColor: 'rgba(166,78,55,0.7)' } : {};
+  const small = { fontSize: 12.5, color: C.textMuted, textAlign: 'right' as const };
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress}>
+      <Card style={{ padding: 9, gap: 4, borderRadius: 18, ...frame, ...stripe(classColor(cls)) }}>
+        <Text style={{ fontSize: 16, fontWeight: '600', color: C.text, textAlign: 'right' }}>{timeLabel(cls.starts_at)}</Text>
+        <Text style={{ fontSize: 14, fontWeight: '600', color: C.text, textAlign: 'right' }}>{classLabel(cls)}</Text>
+        {classDescription(cls) ? <Text numberOfLines={2} style={small}>{classDescription(cls)}</Text> : null}
+        <Text style={small}>{cls.duration_min} דק׳</Text>
+        <Text style={small}>{taken != null ? `${taken} מתוך ${cls.capacity}` : ' '}</Text>
+        {/* tighter than Badge: a day column is narrow */}
+        <View style={{ alignSelf: 'flex-start', maxWidth: '100%', backgroundColor: BADGE_TONES[badge.tone].bg, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 11 }}>
+          <Text style={{ fontSize: 11.5, fontWeight: '600', color: BADGE_TONES[badge.tone].fg, textAlign: 'right' }}>{badge.label}</Text>
+        </View>
       </Card>
     </Pressable>
   );

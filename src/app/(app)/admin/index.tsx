@@ -33,6 +33,7 @@ export default function AdminHome() {
       <MenuCard icon="megaphone" title="הודעה חדשה" subtitle="הודעה לכל המתאמנות או לקבוצה" onPress={() => router.push('/admin/new-message' as never)} />
       <MenuCard icon="food" title="מתכונים" subtitle="הוספה ועריכה של מתכונים, כולל תמונה וחלופות" onPress={() => router.push('/admin/recipes' as never)} />
       <MenuCard icon="palette" title="סוגי אימונים" subtitle="שם, תיאור, צבע והערת תזכורת לכל סוג אימון" onPress={() => router.push('/admin/class-types' as never)} />
+      <MenuCard icon="file" title="עריכת תקנון ונוהל פרטיות" subtitle="הנוסח שהמתאמנות מאשרות, ובחירה אם לבקש אישור מחדש" onPress={() => router.push('/admin/legal' as never)} />
       <MenuCard icon="calendarCheck" title="יומן גוגל של הסטודיו" subtitle="כל האימונים שהוספת, ביומן שלך אוטומטית" onPress={() => router.push('/admin/studio-calendar' as never)} />
       <Muted>לניהול משתתפות, נוכחות וביטול של אימון מסוים: לוחצים על האימון בלשונית לו״ז.</Muted>
     </Screen>

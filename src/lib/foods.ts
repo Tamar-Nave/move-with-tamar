@@ -5,7 +5,7 @@ export type SubDef = { name: string; ratio: number; unit?: string };
 export type Food = {
   key: string; cat: string; aliases: string[];
   per100: [number, number, number, number]; // kcal, protein, carbs, fat
-  cup?: number; tbsp?: number; tsp?: number; unit?: number; can?: number; tub?: number; density?: number;
+  cup?: number; tbsp?: number; tsp?: number; unit?: number; can?: number; tub?: number; density?: number; handful?: number;
   /** Explicit substitutes. Otherwise they come from SUB_GROUPS; foods in neither get no automatic substitute. */
   subs?: SubDef[];
   /** Name to show when this food is offered as a substitute for another. */
@@ -50,16 +50,16 @@ export const FOODS: Food[] = [
   F(SWEET, 'חמאת בוטנים', ['חמאת בוטנים טבעית', 'חמאת בוטנים'], [588, 25, 20, 50], { cup: 256, tbsp: 16, tsp: 5 }),
   F(SWEET, 'חמאת שקדים', ['חמאת שקדים'], [614, 21, 19, 56], { cup: 256, tbsp: 16, tsp: 5 }),
   F(SWEET, 'שמן זית', ['שמן זית'], [884, 0, 0, 100], { cup: 216, tbsp: 13.5, tsp: 4.5, density: 0.92 }),
-  F(SWEET, 'שמן קנולה', ['שמן קנולה', 'שמן צמחי', 'שמן'], [884, 0, 0, 100], { cup: 216, tbsp: 14, tsp: 4.5, density: 0.92 }),
+  F(SWEET, 'שמן קנולה', ['שמן קנולה', 'שמן צמחי', 'שמן אבוקדו', 'שמן'], [884, 0, 0, 100], { cup: 216, tbsp: 14, tsp: 4.5, density: 0.92 }),
   F(SWEET, 'שמן קוקוס', ['שמן קוקוס'], [862, 0, 0, 100], { cup: 216, tbsp: 14, tsp: 4.5, subLabel: 'שמן קוקוס מומס' }),
   F(SWEET, 'חמאה', ['חמאה'], [717, 0.9, 0.1, 81], { cup: 227, tbsp: 14, tsp: 4.7, subs: [{ name: 'שמן קנולה', ratio: 0.75 }, { name: 'שמן זית', ratio: 0.75 }, { name: 'שמן קוקוס מומס', ratio: 0.75 }] }),
   F(SWEET, 'רסק תפוחים', ['רסק תפוחים ללא סוכר', 'רסק תפוחים'], [42, 0.2, 11, 0.1], { cup: 245, tbsp: 15 }),
 
   // ── חלבונים, דגים וקטניות (בשר ודגים: משקל נא; קטניות ודגנים: משקל יבש, אלא אם צוין) ──
-  F(PROT, 'חזה עוף', ['חזה עוף', 'עוף'], [120, 22.5, 0, 2.6]),
+  F(PROT, 'חזה עוף', ['חזה עוף', 'עוף'], [120, 22.5, 0, 2.6], { unit: 180 }),
   F(PROT, 'בשר טחון', ['בשר בקר טחון', 'בשר טחון', 'בקר טחון'], [215, 18, 0, 15]),
-  F(PROT, 'סלמון', ['פילה סלמון', 'סלמון'], [208, 20, 0, 13]),
-  F(PROT, 'פילה אמנון', ['פילה אמנון', 'אמנון'], [96, 20, 0, 1.7]),
+  F(PROT, 'סלמון', ['פילה סלמון', 'סלמון'], [208, 20, 0, 13], { unit: 150 }), // "יחידה" = נתח פילה
+  F(PROT, 'פילה אמנון', ['פילה אמנון', 'אמנון', 'אמנונים', 'מושט'], [96, 20, 0, 1.7], { unit: 120 }), // "יחידה" = פילה
   F(PROT, 'טונה במים', ['טונה במים', 'טונה'], [116, 26, 0, 1], { can: 120 }), // משקל מסונן
   F(PROT, 'טונה בשמן', ['טונה בשמן'], [198, 29, 0, 8.2], { can: 120 }), // משקל מסונן
   F(PROT, 'ביצה', ['ביצה', 'ביצים', 'ביצת'], [143, 12.6, 0.7, 9.5], { unit: 50 }),
@@ -107,21 +107,46 @@ export const FOODS: Food[] = [
   F(GRAIN, 'גזר', ['גזר', 'גזרים'], [41, 0.9, 10, 0.2], { unit: 70, cup: 128 }),
   F(GRAIN, 'בצל', ['בצל', 'בצלים'], [40, 1.1, 9.3, 0.1], { unit: 110 }),
   F(GRAIN, 'עגבנייה', ['עגבנייה', 'עגבניה', 'עגבניות', 'עגבנייות'], [18, 0.9, 3.9, 0.2], { unit: 120 }),
-  F(GRAIN, 'תרד', ['תרד'], [23, 2.9, 3.6, 0.4], { cup: 30 }),
+  F(GRAIN, 'תרד', ['תרד'], [23, 2.9, 3.6, 0.4], { handful: 30, cup: 30 }),
   F(GRAIN, 'מלפפון', ['מלפפון', 'מלפפונים'], [15, 0.7, 3.6, 0.1], { unit: 100 }),
   F(GRAIN, 'שום', ['שום', 'שן שום', 'שיני שום'], [149, 6.4, 33, 0.5], { unit: 3 }),
   F(GRAIN, 'בננה', ['בננה', 'בננות'], [89, 1.1, 23, 0.3], { unit: 120 }),
   F(GRAIN, 'תפוח', ['תפוח עץ', 'תפוחים', 'תפוח'], [52, 0.3, 14, 0.2], { unit: 180 }),
   F(GRAIN, 'אוכמניות', ['אוכמניות', 'אוכמנית'], [57, 0.7, 14, 0.3], { cup: 148 }),
-  F(GRAIN, 'אגוזי מלך', ['אגוזי מלך', 'אגוזים', 'אגוז מלך'], [654, 15, 14, 65], { cup: 120, tbsp: 8 }),
-  F(GRAIN, 'פקאן', ['פקאן'], [691, 9, 14, 72], { cup: 109, tbsp: 7 }),
-  F(GRAIN, 'קשיו', ['קשיו'], [553, 18, 30, 44], { cup: 137, tbsp: 9 }),
-  F(GRAIN, 'שקדים', ['שקדים', 'שקד'], [579, 21, 22, 50], { cup: 143, tbsp: 9 }),
-  F(GRAIN, 'צנוברים', ['צנוברים'], [673, 14, 13, 68], { cup: 135, tbsp: 9 }),
+  F(GRAIN, 'אגוזי מלך', ['אגוזי מלך', 'אגוזים', 'אגוז מלך'], [654, 15, 14, 65], { handful: 30, cup: 120, tbsp: 8 }),
+  F(GRAIN, 'פקאן', ['פקאן'], [691, 9, 14, 72], { handful: 30, cup: 109, tbsp: 7 }),
+  F(GRAIN, 'קשיו', ['קשיו'], [553, 18, 30, 44], { handful: 30, cup: 137, tbsp: 9 }),
+  F(GRAIN, 'שקדים', ['שקדים', 'שקד'], [579, 21, 22, 50], { handful: 30, cup: 143, tbsp: 9 }),
+  F(GRAIN, 'צנוברים', ['צנוברים'], [673, 14, 13, 68], { handful: 30, cup: 135, tbsp: 9 }),
   F(GRAIN, 'זרעי צ׳יה', ['זרעי צ׳יה', 'צ׳יה', 'צייה'], [486, 17, 42, 31], { tbsp: 12 }),
   F(GRAIN, 'זרעי פשתן', ['זרעי פשתן', 'פשתן'], [534, 18, 29, 42], { tbsp: 10 }),
+  // עשבי תיבול (כוס/כף: קצוצים)
+  F(GRAIN, 'פטרוזיליה', ['פטרוזיליה', 'פטרוזיליא', 'פטרוסיליה'], [36, 3, 6.3, 0.8], { handful: 15, cup: 60, tbsp: 4, tsp: 1.3 }),
+  F(GRAIN, 'כוסברה', ['כוסברה'], [23, 2.1, 3.7, 0.5], { handful: 15, cup: 40, tbsp: 3, tsp: 1 }),
+  F(GRAIN, 'שמיר', ['שמיר'], [43, 3.5, 7, 1.1], { handful: 15, cup: 40, tbsp: 3, tsp: 1 }),
+  F(GRAIN, 'נענע', ['נענע'], [44, 3.3, 8.4, 0.7], { handful: 15, cup: 40, tbsp: 3, tsp: 1 }),
+  F(GRAIN, 'בזיליקום', ['בזיליקום'], [23, 3.2, 2.7, 0.6], { handful: 15, cup: 24, tbsp: 2.5, tsp: 0.8 }),
+  // ירקות (הכינוי הארוך מנצח: "בצל ירוק" אינו "בצל", "רסק עגבניות" אינו עגבנייה טרייה)
+  F(GRAIN, 'בצל ירוק', ['בצל ירוק', 'בצלים ירוקים'], [32, 1.8, 7.3, 0.2], { unit: 15, cup: 100, tbsp: 6 }),
+  F(GRAIN, 'עגבניות שרי', ['עגבניות שרי', 'עגבניית שרי', 'עגבנית שרי'], [18, 0.9, 3.9, 0.2], { unit: 15, cup: 150 }),
+  F(GRAIN, 'רסק עגבניות', ['רסק עגבניות'], [82, 4.3, 19, 0.5], { cup: 260, tbsp: 16, tsp: 5.5, can: 100 }),
+  F(GRAIN, 'פלפל', ['פלפל אדום', 'פלפל צהוב', 'פלפל כתום', 'פלפל ירוק', 'פלפלים', 'גמבה', 'גמבות'], [26, 1, 6, 0.3], { unit: 150, cup: 150 }), // בלי הכינוי "פלפל" לבדו: "מלח ופלפל" הוא תבלין
+  F(GRAIN, 'לימון', ['לימון', 'לימונים'], [29, 1.1, 9.3, 0.3], { unit: 60 }),
+  F(GRAIN, 'מיץ לימון', ['מיץ לימון', 'מיץ מלימון'], [22, 0.4, 6.9, 0.2], { cup: 244, tbsp: 15, tsp: 5 }),
+  F(GRAIN, 'פטריות', ['פטריות', 'פטרייה', 'פטריה', 'שמפיניון'], [22, 3.1, 3.3, 0.3], { unit: 18, cup: 70 }),
+  F(GRAIN, 'ברוקולי', ['ברוקולי'], [34, 2.8, 6.6, 0.4], { unit: 300, cup: 90 }),
+  F(GRAIN, 'כרובית', ['כרובית'], [25, 1.9, 5, 0.3], { unit: 600, cup: 100 }),
+  F(GRAIN, 'כרוב', ['כרוב לבן', 'כרוב סגול', 'כרוב'], [25, 1.3, 5.8, 0.1], { unit: 900, cup: 90 }),
+  F(GRAIN, 'חסה', ['חסה'], [17, 1.2, 3.3, 0.3], { handful: 30, unit: 300, cup: 47 }),
+  F(GRAIN, 'רוקט', ['רוקט', 'ארוגולה'], [25, 2.6, 3.7, 0.7], { handful: 20, cup: 20 }),
+  F(GRAIN, 'חציל', ['חציל', 'חצילים'], [25, 1, 5.9, 0.2], { unit: 300, cup: 82 }),
+  F(GRAIN, 'אבוקדו', ['אבוקדו'], [160, 2, 8.5, 14.7], { unit: 150, cup: 150 }),
 
   // ── תבלינים ובסיס ──
+  F(BASE, 'פלפל שחור', ['פלפל שחור', 'פלפל גרוס'], [251, 10, 64, 3.3], { tsp: 2.3, tbsp: 7 }),
+  F(BASE, 'פפריקה', ['פפריקה', 'פלפל אדום טחון'], [282, 14, 54, 13], { tsp: 2.3, tbsp: 7 }),
+  F(BASE, 'כמון', ['כמון'], [375, 18, 44, 22], { tsp: 2, tbsp: 6 }),
+  F(BASE, 'כורכום', ['כורכום'], [312, 9.7, 67, 3.3], { tsp: 3, tbsp: 9 }),
   F(BASE, 'קינמון', ['קינמון'], [247, 4, 81, 1.2], { tsp: 2.6, tbsp: 7.8 }),
   F(BASE, 'מלח', ['מלח'], [0, 0, 0, 0], { tsp: 6, tbsp: 18 }),
   F(BASE, 'מים', ['מים'], [0, 0, 0, 0], { cup: 240, tbsp: 15, tsp: 5 }),
@@ -182,7 +207,7 @@ export function subDefsFor(food: Food): SubDef[] {
   return (SUB_PICKS[food.key] ?? []).slice(0, MAX_AUTO_SUBS).map((k) => ({ name: FOODS.find((f) => f.key === k)?.subLabel ?? k, ratio: 1 }));
 }
 
-export const UNITS = ['גרם', 'ק״ג', 'מ״ל', 'ליטר', 'כוס', 'כף', 'כפית', 'יחידה', 'קופסה', 'גביע', 'קורט'];
+export const UNITS = ['גרם', 'ק״ג', 'מ״ל', 'ליטר', 'כוס', 'כף', 'כפית', 'יחידה', 'קופסה', 'גביע', 'קורט', 'חופן'];
 
 export const norm = (s: string) => s.toLowerCase().replace(/[״"]/g, '"').replace(/[׳']/g, "'").replace(/\s+/g, ' ').trim();
 export const normKey = (s: string) => norm(s).replace(/["']/g, '');
@@ -199,7 +224,11 @@ function reFor(alias: string): RegExp {
   return re;
 }
 
-/** Longest alias found in the name wins ("קמח כוסמין לבן" beats "קמח"). */
+// "4 עלי חסה", "10 כנפי עוף" or "אמנון שלם" must not be counted with the weight of one head, breast or fillet.
+const PART_RE = /(?:^|\s)[ובהלמכש]{0,2}(?:עלה|עלי|פרח|פרחי|פרוסה|פרוסת|פרוסות|קוביה|קוביית|קוביות|רצועות|טבעות|כנף|כנפיים|כנפי|שוק|שוקיים|שוקי|כרע|כרעיים|כרעי|ירך|ירכיים|ירכי|גרידת|קליפת)(?=\s|$)/;
+const WHOLE_RE = /(?:^|\s)ה?(?:שלם|שלמה|שלמים|שלמות)(?=\s|$)/;
+
+/** Longest alias found in the name wins ("קמח כוסמין לבן" beats "קמח"). A part of a food, or a whole animal, has no known unit weight. */
 export function findFood(name: string): Food | null {
   const n = normKey(name);
   let best: Food | null = null;
@@ -208,11 +237,12 @@ export function findFood(name: string): Food | null {
     const k = normKey(a);
     if (k.length > bestLen && reFor(a).test(n)) { best = f; bestLen = k.length; }
   }
+  if (best?.unit != null && (PART_RE.test(n) || (best.cat === PROT && WHOLE_RE.test(n)))) return { ...best, unit: undefined };
   return best;
 }
 
 /** Grams for qty+unit of this food, or null when the unit has no known weight (e.g. "יחידה" of an unknown food). */
-export function gramsOf(food: Pick<Food, 'cup' | 'tbsp' | 'tsp' | 'unit' | 'can' | 'tub' | 'density'> | null, qty: number, unit: string): number | null {
+export function gramsOf(food: Pick<Food, 'cup' | 'tbsp' | 'tsp' | 'unit' | 'can' | 'tub' | 'density' | 'handful'> | null, qty: number, unit: string): number | null {
   const d = food?.density ?? 1;
   switch (unit) {
     case 'גרם': return qty;
@@ -223,6 +253,7 @@ export function gramsOf(food: Pick<Food, 'cup' | 'tbsp' | 'tsp' | 'unit' | 'can'
     case 'כף': return food?.tbsp != null ? qty * food.tbsp : qty * 15 * d;
     case 'כפית': return food?.tsp != null ? qty * food.tsp : qty * 5 * d;
     case 'קורט': return qty * 0.5;
+    case 'חופן': return food?.handful != null ? qty * food.handful : null; // only foods that are measured by the handful
     case 'יחידה': return food?.unit != null ? qty * food.unit : food?.tub != null ? qty * food.tub : null; // a tub-type product: one unit = one tub
     case 'קופסה': return food?.can != null ? qty * food.can : null;
     case 'גביע': return food?.tub != null ? qty * food.tub : null;

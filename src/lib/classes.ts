@@ -13,6 +13,7 @@ export type ClassRow = {
   registration_opens_at: string;
   cancel_hours_before: number;
   waitlist_confirm_minutes: number;
+  reminder_minutes_before: number;
   notes: string | null;
   status: 'scheduled' | 'cancelled';
 };
@@ -52,7 +53,7 @@ const ERRORS: Record<string, string> = {
   not_authenticated: 'צריך להיכנס מחדש.',
   class_unavailable: 'האימון הזה לא זמין.',
   class_started: 'האימון כבר התחיל.',
-  registration_not_open: 'ההרשמה לאימון הזה עוד לא נפתחה.',
+  registration_not_open: 'ההרשמה לאימון הזה עוד לא נפתחה. נסי שוב בעוד רגע.',
   no_active_membership: 'אין לך מנוי פעיל. כדאי לפנות לתמר.',
   already_registered: 'את כבר רשומה לאימון הזה.',
   no_entries_left: 'נגמרו הכניסות שלך החודש. כדאי לפנות לתמר.',

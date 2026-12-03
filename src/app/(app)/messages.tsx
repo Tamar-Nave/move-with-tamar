@@ -4,15 +4,18 @@ import { Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 
 import { BackLink, Card, C, Loading, Muted, Screen, Title } from '@/components/ui';
+import { gridOf } from '@/components/wide-layout';
 import { useAuth } from '@/lib/auth';
 import { dateTimeLabel } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
+import { useWideAdmin } from '@/lib/use-wide-admin';
 
 type Message = { id: string; title: string; body: string; audience: string; created_at: string };
 
 export default function MessagesScreen() {
   const router = useRouter();
   const { session } = useAuth();
+  const wide = useWideAdmin();
   const [items, setItems] = useState<Message[] | null>(null);
 
   const load = useCallback(async () => {
@@ -27,21 +30,23 @@ export default function MessagesScreen() {
   }, [session]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
+  const cards = items?.map((m) => (
+    <Card key={m.id}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+        <Text style={{ fontSize: 16, fontWeight: '600', color: C.text, flexShrink: 1, textAlign: 'right' }}>{m.title}</Text>
+        <Text style={{ fontSize: 12, color: C.textMuted }}>{dateTimeLabel(m.created_at).split(' · ')[0]}</Text>
+      </View>
+      <Text style={{ fontSize: 15, color: C.text, textAlign: 'right', lineHeight: 22 }}>{m.body}</Text>
+    </Card>
+  ));
+
   return (
-    <Screen>
+    <Screen wide={wide}>
       <BackLink label="חזרה לבית" onPress={() => router.back()} />
       <Title>הודעות מהסטודיו</Title>
       {!items && <Loading />}
       {items?.length === 0 && <Muted>אין הודעות עדיין.</Muted>}
-      {items?.map((m) => (
-        <Card key={m.id}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-            <Text style={{ fontSize: 16, fontWeight: '600', color: C.text, flexShrink: 1, textAlign: 'right' }}>{m.title}</Text>
-            <Text style={{ fontSize: 12, color: C.textMuted }}>{dateTimeLabel(m.created_at).split(' · ')[0]}</Text>
-          </View>
-          <Text style={{ fontSize: 15, color: C.text, textAlign: 'right', lineHeight: 22 }}>{m.body}</Text>
-        </Card>
-      ))}
+      {wide ? <View style={[{ gap: 14, alignItems: 'start' as never }, gridOf(360)]}>{cards}</View> : cards}
     </Screen>
   );
 }

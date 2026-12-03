@@ -106,7 +106,7 @@ export function fmtNum(n: number | null | undefined): string {
 }
 export const fmtRound = (n: number) => String(Math.round(n));
 
-const PLURAL: Record<string, string> = { כוס: 'כוסות', כף: 'כפות', כפית: 'כפיות', גביע: 'גביעים', קופסה: 'קופסאות' };
+const PLURAL: Record<string, string> = { כוס: 'כוסות', כף: 'כפות', כפית: 'כפיות', גביע: 'גביעים', קופסה: 'קופסאות', חופן: 'חופנים' };
 
 /** "2 כוסות" style label for display. */
 export function qtyLabel(qty: number | null, unit: string): string {
@@ -137,6 +137,7 @@ const UNIT_WORDS: [RegExp, string][] = [
   [/^(?:קופסה|קופסאות|קופסת|שימורים)$/, 'קופסה'],
   [/^(?:גביע|גביעים)$/, 'גביע'],
   [/^(?:קורט|קמצוץ)$/, 'קורט'],
+  [/^(?:חופן|חופנים)$/, 'חופן'],
 ];
 
 const unitOf = (tok: string | undefined): string | null => {

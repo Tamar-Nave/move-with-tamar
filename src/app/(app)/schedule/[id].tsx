@@ -5,59 +5,73 @@ import { Image, Pressable, Text, View } from 'react-native';
 
 import { AddToCalendar } from '@/components/add-to-calendar';
 import { BackLink, Badge, Btn, Card, C, ErrorText, Loading, Muted, Screen, Title } from '@/components/ui';
+import { gridOf, Split } from '@/components/wide-layout';
 import { useAuth } from '@/lib/auth';
 import {
   CLASS_SELECT, classColor, classDescription, classLabel, fetchRoster, friendlyDbError, rosterDisplayName, spotsTaken, waitlistCount,
   type ClassRow, type MyBooking, type RosterEntry,
 } from '@/lib/classes';
-import { dateTimeLabel, timeLabel } from '@/lib/dates';
+import { dateTimeLabel, timeLabel, todayYmd, ymdOf } from '@/lib/dates';
+import { monthName } from '@/lib/membership-months';
 import { supabase } from '@/lib/supabase';
+import { useNow } from '@/lib/use-now';
+import { useWideAdmin } from '@/lib/use-wide-admin';
 
 export default function ClassDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { session, profile } = useAuth();
+  const wide = useWideAdmin();
   const [cls, setCls] = useState<ClassRow | null>(null);
   const [roster, setRoster] = useState<RosterEntry[]>([]);
   const [mine, setMine] = useState<MyBooking | null>(null);
-  const [entries, setEntries] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAll] = useState<boolean | null>(null); // null = not chosen: closed on a phone, open on a computer
   const [confirmCancelClass, setConfirmCancelClass] = useState(false);
 
   const load = useCallback(async () => {
-    const [c, r, b, e] = await Promise.all([
+    const [c, r, b] = await Promise.all([
       supabase.from('classes').select(CLASS_SELECT).eq('id', id).single(),
       fetchRoster(id),
       session
         ? supabase.from('bookings').select('id, class_id, status, offer_expires_at').eq('class_id', id).eq('user_id', session.user.id).neq('status', 'cancelled').maybeSingle()
         : Promise.resolve({ data: null }),
-      supabase.rpc('my_entries_left'),
     ]);
     setCls((c.data as ClassRow | null) ?? null);
     setRoster(r);
     setMine((b.data as MyBooking | null) ?? null);
-    setEntries(typeof e.data === 'number' ? e.data : null);
     setLoaded(true);
   }, [id, session]);
 
   useEffect(() => { load(); }, [load]);
+  // The screen changes by itself: registration opens, cancellation closes, the class starts, an offer runs out.
+  const cancelBy = cls ? new Date(new Date(cls.starts_at).getTime() - cls.cancel_hours_before * 3600_000).toISOString() : null;
+  const nowMs = useNow([cls?.registration_opens_at, cancelBy, cls?.starts_at, mine?.offer_expires_at], load);
 
   async function act(fn: () => PromiseLike<{ error: { message: string } | null }>) {
     setBusy(true);
     setError(null);
     const { error: err } = await fn();
-    if (err) setError(friendlyDbError(err.message));
+    if (err) {
+      // for a class in another month, say which month the problem is about
+      const day = cls ? ymdOf(new Date(cls.starts_at)) : '';
+      const month = day && day.slice(0, 7) !== todayYmd().slice(0, 7) ? monthName(day) : null;
+      setError(month && err.message.includes('no_active_membership') ? `אין לך עדיין מנוי ל${month}. כדאי לפנות לתמר.`
+        : month && err.message.includes('no_entries_left') ? `נגמרו לך הכניסות ל${month}. כדאי לפנות לתמר.`
+        : friendlyDbError(err.message));
+    }
     await load();
     setBusy(false);
   }
 
-  if (!loaded) return <Screen><Loading /></Screen>;
+  const listOpen = showAll ?? wide;
+
+  if (!loaded) return <Screen wide={wide}><Loading /></Screen>;
   if (!cls) return <Screen><Title>האימון לא נמצא</Title><Btn label="חזרה ללו״ז" variant="secondary" onPress={() => router.back()} /></Screen>;
 
-  const now = new Date();
+  const now = new Date(nowMs);
   const taken = spotsTaken(roster);
   const waiting = waitlistCount(roster);
   const full = taken >= cls.capacity;
@@ -69,65 +83,57 @@ export default function ClassDetailScreen() {
   const queue = roster.filter((r) => r.status === 'waitlist');
   const myQueuePos = mine?.status === 'waitlist' ? queue.findIndex((q) => q.booking_id === mine.id) + 1 : 0;
 
-  return (
-    <Screen>
-      <BackLink label="חזרה ללו״ז" onPress={() => (router.canGoBack() ? router.back() : router.replace('/schedule' as never))} />
+  const personRow = (p: RosterEntry) => (
+    <View key={p.booking_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <Avatar p={p} size={36} />
+      <Text style={{ fontSize: 15, color: C.text }}>{rosterDisplayName(p, people)}</Text>
+    </View>
+  );
 
-      <View style={{ borderRightWidth: classColor(cls) ? 6 : 0, borderRightColor: classColor(cls) ?? undefined, paddingRight: classColor(cls) ? 12 : 0, gap: 2 }}>
-        <Title>{classLabel(cls)}</Title>
-        {classDescription(cls) ? <Text style={{ fontSize: 14, color: C.textMuted, textAlign: 'right', marginTop: 2 }}>{classDescription(cls)}</Text> : null}
-        <Text style={{ fontSize: 16, color: C.text, textAlign: 'right', marginTop: 2 }}>{dateTimeLabel(cls.starts_at).split(' · ')[0]}</Text>
-        <Text style={{ fontSize: 16, color: C.text, textAlign: 'right', writingDirection: 'ltr' }}>
-          {timeLabel(cls.starts_at)} – {timeLabel(new Date(new Date(cls.starts_at).getTime() + cls.duration_min * 60000))}
-        </Text>
+  const rosterCard = (
+    <Card>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 16, fontWeight: '600', color: C.text }}>{taken} מתוך {cls.capacity} נרשמו</Text>
+        {full ? <Badge label={waiting ? `מלא · ${waiting} ממתינות` : 'מלא'} tone="orange" /> : <Badge label={`${cls.capacity - taken} מקומות פנויים`} tone="green" />}
       </View>
-
-      <Card>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={{ fontSize: 16, fontWeight: '600', color: C.text }}>{taken} מתוך {cls.capacity} נרשמו</Text>
-          {full ? <Badge label={waiting ? `מלא · ${waiting} ממתינות` : 'מלא'} tone="orange" /> : <Badge label={`${cls.capacity - taken} מקומות פנויים`} tone="green" />}
+      {people.length > 0 && (
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: listOpen }}
+          accessibilityLabel={`${people.length} נרשמות. ${listOpen ? 'הסתרת הרשימה' : 'הצגת הרשימה'}`}
+          onPress={() => setShowAll(!listOpen)} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48 }}>
+          {people.slice(-5).map((p, i) => (
+            <View key={p.booking_id} style={{ marginStart: i === 0 ? 0 : -12, borderRadius: 24, borderWidth: 2, borderColor: C.card }}>
+              <Avatar p={p} size={40} />
+            </View>
+          ))}
+          {people.length > 5 && (
+            <View style={{ marginStart: -12, width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: C.card, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: C.primaryDark }}>+{people.length - 5}</Text>
+            </View>
+          )}
+          <View style={{ flex: 1 }} />
+          <Ionicons name={listOpen ? 'chevron-up' : 'chevron-down'} size={20} color={C.textMuted} />
+        </Pressable>
+      )}
+      {listOpen && (
+        <View style={{ gap: 10, marginTop: 4 }}>
+          {wide ? <View style={[{ gap: 10 }, gridOf(220)]}>{people.map(personRow)}</View> : people.map(personRow)}
+          {queue.length > 0 && (
+            <>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: C.text, textAlign: 'right', marginTop: 6 }}>רשימת המתנה</Text>
+              {queue.map((q, i) => (
+                <View key={q.booking_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <Avatar p={q} size={36} />
+                  <Text style={{ fontSize: 15, color: C.text }}>{i + 1}. {rosterDisplayName(q, queue)}</Text>
+                </View>
+              ))}
+            </>
+          )}
         </View>
-        {people.length > 0 && (
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded: showAll }}
-            accessibilityLabel={`${people.length} נרשמות. ${showAll ? 'הסתרת הרשימה' : 'הצגת הרשימה'}`}
-            onPress={() => setShowAll(!showAll)} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48 }}>
-            {people.slice(-5).map((p, i) => (
-              <View key={p.booking_id} style={{ marginStart: i === 0 ? 0 : -12, borderRadius: 24, borderWidth: 2, borderColor: C.card }}>
-                <Avatar p={p} size={40} />
-              </View>
-            ))}
-            {people.length > 5 && (
-              <View style={{ marginStart: -12, width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: C.card, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontSize: 14, fontWeight: '600', color: C.primaryDark }}>+{people.length - 5}</Text>
-              </View>
-            )}
-            <View style={{ flex: 1 }} />
-            <Ionicons name={showAll ? 'chevron-up' : 'chevron-down'} size={20} color={C.textMuted} />
-          </Pressable>
-        )}
-        {showAll && (
-          <View style={{ gap: 10, marginTop: 4 }}>
-            {people.map((p) => (
-              <View key={p.booking_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Avatar p={p} size={36} />
-                <Text style={{ fontSize: 15, color: C.text }}>{rosterDisplayName(p, people)}</Text>
-              </View>
-            ))}
-            {queue.length > 0 && (
-              <>
-                <Text style={{ fontSize: 14, fontWeight: '600', color: C.text, textAlign: 'right', marginTop: 6 }}>רשימת המתנה</Text>
-                {queue.map((q, i) => (
-                  <View key={q.booking_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <Avatar p={q} size={36} />
-                    <Text style={{ fontSize: 15, color: C.text }}>{i + 1}. {rosterDisplayName(q, queue)}</Text>
-                  </View>
-                ))}
-              </>
-            )}
-          </View>
-        )}
-      </Card>
-
+      )}
+    </Card>
+  );
+  const actions = (
+    <>
       <Card>
         <Row k="אפשר לבטל עד" v={`עד ${dateTimeLabel(cancelDeadline.toISOString())}`} />
         {cls.notes ? <Row k="הערות" v={cls.notes} /> : null}
@@ -137,11 +143,13 @@ export default function ClassDetailScreen() {
 
       {mine?.status === 'booked' && (
         <>
-          <View style={{ alignItems: 'flex-start' }}><Badge label="✓ את רשומה לאימון הזה" tone="brand" /></View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <Badge label="✓ את רשומה לאימון הזה" tone="brand" />
+          </View>
+          {!started && <AddToCalendar cls={cls} />}
           <Btn label="ביטול הרשמה" variant="danger" busy={busy} disabled={!canCancel || started}
             onPress={() => act(() => supabase.rpc('cancel_booking', { p_booking: mine.id }))} />
           {!canCancel && !started && <Muted>זמן הביטול עבר. לביטול כדאי לפנות לתמר.</Muted>}
-          {!started && <AddToCalendar cls={cls} />}
         </>
       )}
 
@@ -175,6 +183,7 @@ export default function ClassDetailScreen() {
             <Badge label="רק את רואה" tone="gray" />
           </View>
           <Btn label="משתתפות ונוכחות" onPress={() => router.push(`/admin/class/${cls.id}` as never)} />
+          {!started && cls.status === 'scheduled' && <Btn label="עריכת האימון" variant="secondary" onPress={() => router.push(`/admin/new-class?edit=${cls.id}` as never)} />}
           <Btn label={confirmCancelClass ? 'בטוחה? לחצי שוב לביטול האימון' : 'ביטול האימון'} variant="danger" busy={busy}
             onPress={async () => {
               if (!confirmCancelClass) { setConfirmCancelClass(true); return; }
@@ -186,6 +195,23 @@ export default function ClassDetailScreen() {
             }} />
         </Card>
       )}
+    </>
+  );
+
+  return (
+    <Screen wide={wide}>
+      <BackLink label="חזרה ללו״ז" onPress={() => (router.canGoBack() ? router.back() : router.replace('/schedule' as never))} />
+
+      <View style={{ borderRightWidth: classColor(cls) ? 6 : 0, borderRightColor: classColor(cls) ?? undefined, paddingRight: classColor(cls) ? 12 : 0, gap: 2 }}>
+        <Title>{classLabel(cls)}</Title>
+        {classDescription(cls) ? <Text style={{ fontSize: 14, color: C.textMuted, textAlign: 'right', marginTop: 2 }}>{classDescription(cls)}</Text> : null}
+        <Text style={{ fontSize: 16, color: C.text, textAlign: 'right', marginTop: 2 }}>{dateTimeLabel(cls.starts_at).split(' · ')[0]}</Text>
+        <Text style={{ fontSize: 16, color: C.text, textAlign: 'right', writingDirection: 'ltr' }}>
+          {timeLabel(cls.starts_at)} – {timeLabel(new Date(new Date(cls.starts_at).getTime() + cls.duration_min * 60000))}
+        </Text>
+      </View>
+
+      {wide ? <Split wide first={actions} second={rosterCard} /> : <>{rosterCard}{actions}</>}
     </Screen>
   );
 }

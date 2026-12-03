@@ -8,10 +8,9 @@ export type ClassTypeRow = {
 
 /** Accessible palette (always shown together with the name, so colour is never the only signal). */
 export const CLASS_TYPE_COLORS = [
-  // soft
-  '#E8B4BC', '#A8D0E6', '#9AD1D4', '#B7C9B5', '#D6B89C', '#C9B8D9',
-  // deep
-  '#B54C68', '#2C5282', '#287D7D', '#3B6E52', '#8C4A32', '#6B3A5B',
+  // earth tones, from the family of the app's terracotta and sage (chosen by Tamar). A type keeps its saved colour.
+  '#A64E37', '#C4785A', '#DDA26F', '#84434A', '#5C4A42', '#78804A',
+  '#7E9C72', '#4F7F70', '#6F8794', '#877561', '#7A5C4B', '#BFA585',
 ];
 
 const normKey = (s: string) => s.toLowerCase().replace(/[״"]/g, '').replace(/[׳']/g, '').replace(/\s+/g, ' ').trim();

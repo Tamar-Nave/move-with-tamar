@@ -1,6 +1,6 @@
 // Small pieces of the recipe editor.
-import { useEffect, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { createElement, useEffect, useState } from 'react';
+import { Platform, Pressable, Text, TextInput, View } from 'react-native';
 
 import { C } from '@/components/ui';
 import { GLASS } from '@/lib/theme';
@@ -19,7 +19,7 @@ export function LinkBtn({ label, onPress, danger, disabled }: { label: string; o
 }
 
 /** Numeric text field that keeps what is typed ("1.", "0,") and reports a number (or null when empty). */
-export function NumField({ label, value, onChange, placeholder, width }: { label: string; value: number | null; onChange: (n: number | null) => void; placeholder?: string; width?: number }) {
+export function NumField({ label, value, onChange, placeholder, width, hideLabel }: { label: string; value: number | null; onChange: (n: number | null) => void; placeholder?: string; width?: number; hideLabel?: boolean }) {
   const [text, setText] = useState(fmtNum(value));
   useEffect(() => {
     const parsed = Number(text.replace(',', '.'));
@@ -29,7 +29,7 @@ export function NumField({ label, value, onChange, placeholder, width }: { label
   }, [value]);
   return (
     <View style={{ gap: 4, width, flex: width ? undefined : 1, minWidth: 0 }}>
-      <Text style={{ fontSize: 13, color: C.text, textAlign: 'right' }}>{label}</Text>
+      {!hideLabel && <Text style={{ fontSize: 13, color: C.text, textAlign: 'right' }}>{label}</Text>}
       <TextInput
         accessibilityLabel={label} value={text} placeholder={placeholder} placeholderTextColor="#8C7C72" inputMode="decimal" keyboardType="decimal-pad"
         onChangeText={(t) => {
@@ -41,5 +41,24 @@ export function NumField({ label, value, onChange, placeholder, width }: { label
         style={{ ...GLASS.input, minHeight: 46, paddingHorizontal: 12, fontSize: 15.5, color: C.text, textAlign: 'right' }}
       />
     </View>
+  );
+}
+
+/** Unit as a drop-down list, for the ingredients table on a computer. */
+export function UnitSelect({ label, value, units, onChange }: { label: string; value: string; units: readonly string[]; onChange: (u: string) => void }) {
+  const options = units.includes(value) ? units : [value, ...units];
+  if (Platform.OS !== 'web') {
+    return <TextInput accessibilityLabel={label} value={value} onChangeText={onChange} style={{ ...GLASS.input, minHeight: 46, paddingHorizontal: 12, fontSize: 15.5, color: C.text }} />;
+  }
+  return createElement(
+    'select',
+    {
+      'aria-label': label, value, onChange: (e: { target: { value: string } }) => onChange(e.target.value),
+      style: {
+        width: '100%', minHeight: 46, borderRadius: 16, border: '1px solid rgba(255,255,255,0.95)', backgroundColor: 'rgba(255,255,255,0.9)',
+        boxShadow: 'inset 0 1px 3px rgba(92,74,66,0.12)', padding: '0 10px', fontSize: 15, color: C.text, fontFamily: 'inherit', cursor: 'pointer',
+      },
+    },
+    options.map((u) => createElement('option', { key: u, value: u }, u)),
   );
 }

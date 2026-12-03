@@ -1,12 +1,12 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { Field } from '@/components/field';
 import { ImagePicker } from '@/components/image-picker';
-import { LinkBtn, NumField } from '@/components/recipe-parts';
+import { LinkBtn, NumField, UnitSelect } from '@/components/recipe-parts';
 import { RecipeDisclaimer } from '@/components/recipe-disclaimer';
-import { BackLink, Btn, Card, Chip, C, ErrorText, Label, Loading, Muted, Screen, Title } from '@/components/ui';
+import { BackLink, Btn, Card, Chip, C, Disclosure, ErrorText, Label, Loading, Muted, Screen, Title } from '@/components/ui';
 import {
   diffNumbers, findFood, fmtNum, mentionedFoods, gramsOf, ingredientNutrition, lookupOpenFoodFacts, normalizedFoodKey, parseIngredient, parseRecipeText, per100From,
   polishInstructions, qtyLabel, recipeTotals, refreshSubs, subQty, suggestSubs, uid, UNITS, type Ing, type Nut, type NutSource, type SavedFoods,
@@ -16,6 +16,7 @@ import {
 } from '@/lib/recipes';
 import { supabase } from '@/lib/supabase';
 import { GLASS } from '@/lib/theme';
+import { useWideAdmin } from '@/lib/use-wide-admin';
 
 const NUT_KEYS: [keyof Nut, string][] = [['kcal', 'קלוריות'], ['protein', 'חלבון (ג׳)'], ['carbs', 'פחמימות (ג׳)'], ['fat', 'שומן (ג׳)']];
 const SOURCE_LABEL: Record<NutSource, string> = {
@@ -31,11 +32,16 @@ type Draft = {
 const blankIng = (): Ing => ({ id: uid('i'), name: '', qty: null, unit: 'כוס', subs: [], dismissed: [] });
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const OVERRIDE_KEYS: (keyof Nut)[] = ['kcal', 'protein', 'carbs', 'fat'];
+/** From this window width the computer layout has two columns; narrower than that the ingredients table needs the whole page. */
+const TWO_COLUMNS_FROM = 1240;
+const COL = { qty: 76, unit: 96, kcal: 58, subs: 136, remove: 56 };
 
 export default function EditRecipeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const isNew = id === 'new';
   const router = useRouter();
+  const wide = useWideAdmin();
+  const twoColumns = useWindowDimensions().width >= TWO_COLUMNS_FROM;
   const [loaded, setLoaded] = useState(isNew);
   const [draft, setDraft] = useState<Draft>({ title: '', categories: [RECIPE_CATEGORIES[0]], imageUrl: null, minutes: null, servings: null, instructions: '', override: {}, ingredients: [blankIng()] });
   const [saved, setSaved] = useState<SavedFoods>({});                         // personal food database (saved_foods)
@@ -271,27 +277,25 @@ export default function EditRecipeScreen() {
   const overrideKeys = OVERRIDE_KEYS.filter((k) => draft.override[k] != null);
   const shownValue = (k: keyof Nut): number | null => draft.override[k] ?? (perServing ? (k === 'kcal' ? Math.round(perServing[k]) : round1(perServing[k])) : null);
 
-  if (!loaded) return <Screen><Loading /></Screen>;
-  return (
-    <Screen>
-      <BackLink label="חזרה למתכונים" onPress={back} />
-      <Title>{isNew ? 'מתכון חדש' : 'עריכת מתכון'}</Title>
+  // ───── pieces of the page, used by both layouts ─────
+  const quickBody = (
+    <>
+      <Muted>כתבי או הקליטי (במיקרופון של המקלדת) את המתכון. אפשר: שם, "מספיק ל־8 מנות", "מצרכים: ...", "אופן הכנה: ...". הפענוח מקומי וחינם. הוא ממלא את הטופס ואינו שומר.</Muted>
+      <TextInput value={quick} onChangeText={setQuick} accessibilityLabel="מילוי מהיר של מתכון" multiline placeholderTextColor="#8C7C72" placeholder="עוגת שוקולד. מספיק לעשר מנות. מצרכים: ..."
+        style={{ ...GLASS.input, minHeight: 110, padding: 14, fontSize: 15.5, color: C.text, textAlign: 'right', textAlignVertical: 'top' }} />
+      <Btn label="מילוי הטופס" variant="secondary" disabled={!quick.trim()} onPress={applyQuick} />
+      {quickRes && (
+        <View accessibilityLiveRegion="polite" style={{ gap: 4 }}>
+          {quickRes.filled.length > 0 && <Text style={{ fontSize: 14, color: C.success, textAlign: 'right' }}>מילאתי: {quickRes.filled.join(' · ')}</Text>}
+          {quickRes.notes.map((n) => <Text key={n} style={{ fontSize: 14, color: C.primaryDark, textAlign: 'right' }}>{n}</Text>)}
+          <Muted>עברי על הטופס למטה ותקני לפני השמירה.</Muted>
+        </View>
+      )}
+    </>
+  );
 
-      <Card style={{ gap: 8 }}>
-        <Label>מילוי מהיר של מתכון</Label>
-        <Muted>כתבי או הקליטי (במיקרופון של המקלדת) את המתכון. אפשר: שם, "מספיק ל־8 מנות", "מצרכים: ...", "אופן הכנה: ...". הפענוח מקומי וחינם. הוא ממלא את הטופס ואינו שומר.</Muted>
-        <TextInput value={quick} onChangeText={setQuick} accessibilityLabel="מילוי מהיר של מתכון" multiline placeholderTextColor="#8C7C72" placeholder="עוגת שוקולד. מספיק לעשר מנות. מצרכים: ..."
-          style={{ ...GLASS.input, minHeight: 110, padding: 14, fontSize: 15.5, color: C.text, textAlign: 'right', textAlignVertical: 'top' }} />
-        <Btn label="מילוי הטופס" variant="secondary" disabled={!quick.trim()} onPress={applyQuick} />
-        {quickRes && (
-          <View accessibilityLiveRegion="polite" style={{ gap: 4 }}>
-            {quickRes.filled.length > 0 && <Text style={{ fontSize: 14, color: C.success, textAlign: 'right' }}>מילאתי: {quickRes.filled.join(' · ')}</Text>}
-            {quickRes.notes.map((n) => <Text key={n} style={{ fontSize: 14, color: C.primaryDark, textAlign: 'right' }}>{n}</Text>)}
-            <Muted>עברי על הטופס למטה ותקני לפני השמירה.</Muted>
-          </View>
-        )}
-      </Card>
-
+  const basics = (
+    <>
       <Field label="שם המתכון" value={draft.title} onChangeText={(title) => patch({ title })} />
       <Label>קטגוריות (אפשר לבחור כמה)</Label>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -309,100 +313,98 @@ export default function EditRecipeScreen() {
         <NumField label="זמן הכנה (דקות)" value={draft.minutes} onChange={(minutes) => patch({ minutes: minutes == null ? null : Math.round(minutes) })} />
         <NumField label="מספר מנות" value={draft.servings} onChange={(servings) => patch({ servings: servings == null ? null : Math.round(servings) })} />
       </View>
+    </>
+  );
 
-      {/* ── nutrition per serving ── */}
-      <Card style={{ gap: 8 }}>
-        <Label>ערכים תזונתיים למנה</Label>
-        <Muted>
-          {draft.servings ? `מחושב מהמצרכים ÷ ${draft.servings} מנות, ומתעדכן מיד.` : 'הזיני מספר מנות כדי לחשב למנה.'} {overrideKeys.length ? '' : 'הערכה אוטומטית.'}
-        </Muted>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <NumField label="קלוריות" value={shownValue('kcal')} onChange={(v) => patch({ override: { ...draft.override, kcal: v ?? undefined } })} />
-          <NumField label="חלבון (ג׳)" value={shownValue('protein')} onChange={(v) => patch({ override: { ...draft.override, protein: v ?? undefined } })} />
+  const nutritionCard = (
+    <Card style={{ gap: 8 }}>
+      <Label>ערכים תזונתיים למנה</Label>
+      <Muted>
+        {draft.servings ? `מחושב מהמצרכים ÷ ${draft.servings} מנות, ומתעדכן מיד.` : 'הזיני מספר מנות כדי לחשב למנה.'} {overrideKeys.length ? '' : 'הערכה אוטומטית.'}
+      </Muted>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <NumField label="קלוריות" value={shownValue('kcal')} onChange={(v) => patch({ override: { ...draft.override, kcal: v ?? undefined } })} />
+        <NumField label="חלבון (ג׳)" value={shownValue('protein')} onChange={(v) => patch({ override: { ...draft.override, protein: v ?? undefined } })} />
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <NumField label="פחמימות (ג׳)" value={shownValue('carbs')} onChange={(v) => patch({ override: { ...draft.override, carbs: v ?? undefined } })} />
+        <NumField label="שומן (ג׳)" value={shownValue('fat')} onChange={(v) => patch({ override: { ...draft.override, fat: v ?? undefined } })} />
+      </View>
+      {overrideKeys.length > 0 && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <Text style={{ fontSize: 13, color: C.warning, textAlign: 'right' }}>ערך ידני: {overrideKeys.map((k) => NUT_KEYS.find(([kk]) => kk === k)![1].replace(' (ג׳)', '')).join(', ')} (לא יידרס אוטומטית)</Text>
+          <LinkBtn label="חזרה לחישוב אוטומטי" onPress={() => patch({ override: {} })} />
         </View>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <NumField label="פחמימות (ג׳)" value={shownValue('carbs')} onChange={(v) => patch({ override: { ...draft.override, carbs: v ?? undefined } })} />
-          <NumField label="שומן (ג׳)" value={shownValue('fat')} onChange={(v) => patch({ override: { ...draft.override, fat: v ?? undefined } })} />
-        </View>
-        {overrideKeys.length > 0 && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <Text style={{ fontSize: 13, color: C.warning, textAlign: 'right' }}>ערך ידני: {overrideKeys.map((k) => NUT_KEYS.find(([kk]) => kk === k)![1].replace(' (ג׳)', '')).join(', ')} (לא יידרס אוטומטית)</Text>
-            <LinkBtn label="חזרה לחישוב אוטומטי" onPress={() => patch({ override: {} })} />
+      )}
+      {excluded > 0 && <Text style={{ fontSize: 13, color: C.warning, textAlign: 'right' }}>{excluded} מצרכים לא נכללו בחישוב (חסרה כמות, או שאינם במאגר). אפשר להזין להם ערכים ידנית.</Text>}
+      <Muted>סך הכל למתכון כולו: {Math.round(totals.total.kcal)} קל׳ · {round1(totals.total.protein)} ג׳ חלבון · {round1(totals.total.carbs)} ג׳ פחמימות · {round1(totals.total.fat)} ג׳ שומן.</Muted>
+      <RecipeDisclaimer />
+    </Card>
+  );
+
+  const ingredientsHelp = 'כמות, יחידה ושם. שינוי של מצרך אחד מחשב מחדש רק אותו, ולא נוגע בערכים או בחלופות שערכת ידנית במצרכים אחרים.';
+  const macros = (nut: Nut, source: NutSource, withKcal: boolean) =>
+    (source === 'unknown' || source === 'noqty' ? '' : `≈ ${withKcal ? `${Math.round(nut.kcal)} קל׳ · ` : ''}${round1(nut.protein)} ג׳ חלבון · ${round1(nut.carbs)} ג׳ פחמימות · ${round1(nut.fat)} ג׳ שומן · `);
+  const sourceColor = (source: NutSource) => (source === 'manual' ? C.warning : source === 'unknown' ? C.danger : C.textMuted);
+  /** "Not in the database" is wrong when the food is known and only the weight of this unit is missing ("2 יחידות" of rice). */
+  const sourceText = (ing: Ing, source: NutSource) => {
+    const food = findFood(ing.name);
+    const isKnown = !!(food || known[normalizedFoodKey(ing.name)] || ing.offPer100);
+    return source === 'unknown' && isKnown && ing.qty != null && gramsOf(food, ing.qty, ing.unit) == null
+      ? `אין משקל ידוע ל"${ing.unit}" של המצרך הזה. אפשר לבחור גרם, או להזין ערכים ידנית`
+      : SOURCE_LABEL[source];
+  };
+  const subsLink = (ing: Ing) => (ing.subs.length > 0 || openSubs.has(ing.id)
+    ? <LinkBtn label={`⇄ חלופה (${ing.subs.length})`} onPress={() => toggle(openSubs, setOpenSubs, ing.id)} />
+    : <LinkBtn label="+ הוספת חלופה" onPress={() => addSub(ing)} />);
+  const valueLinks = (ing: Ing, source: NutSource) => (
+    <>
+      <LinkBtn label={openNut.has(ing.id) ? 'סגירת עריכת ערכים' : 'עריכת ערכים תזונתיים'} onPress={() => toggle(openNut, setOpenNut, ing.id)} />
+      {source === 'unknown' && <LinkBtn label={offBusy === ing.id ? 'מחפשת...' : 'השלמה מ-Open Food Facts'} disabled={offBusy === ing.id} onPress={() => fillFromOff(ing)} />}
+      {ing.manualNut && <LinkBtn label="חזרה לערך אוטומטי" onPress={() => patchIng(ing.id, (x) => ({ ...x, manualNut: undefined, fromOff: undefined }))} />}
+    </>
+  );
+  const removeIng = (ing: Ing) => setDraft((d) => ({ ...d, ingredients: d.ingredients.filter((x) => x.id !== ing.id) }));
+  const panels = (ing: Ing, nut: Nut) => (
+    <>
+      {openNut.has(ing.id) && (
+        <View style={{ gap: 6, backgroundColor: 'rgba(255,255,255,0.55)', borderRadius: 18, padding: 12 }}>
+          <Muted>ערכים למצרך כולו (לכמות שהוזנה). שינוי ידני מסומן "ערך ידני", לא נדרס, ונשמר במאגר האישי לשימוש עתידי (כשידוע משקל היחידה).</Muted>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {NUT_KEYS.map(([k, label]) => <NumField key={k} label={label} value={round1(nut[k])} onChange={(v) => setManualNut(ing, k, v)} />)}
           </View>
-        )}
-        {excluded > 0 && <Text style={{ fontSize: 13, color: C.warning, textAlign: 'right' }}>{excluded} מצרכים לא נכללו בחישוב (חסרה כמות, או שאינם במאגר). אפשר להזין להם ערכים ידנית.</Text>}
-        <Muted>סך הכל למתכון כולו: {Math.round(totals.total.kcal)} קל׳ · {round1(totals.total.protein)} ג׳ חלבון · {round1(totals.total.carbs)} ג׳ פחמימות · {round1(totals.total.fat)} ג׳ שומן.</Muted>
-        <RecipeDisclaimer />
-      </Card>
+        </View>
+      )}
 
-      {/* ── ingredients ── */}
-      <Label>מצרכים</Label>
-      <Muted>כמות, יחידה ושם. שינוי של מצרך אחד מחשב מחדש רק אותו, ולא נוגע בערכים או בחלופות שערכת ידנית במצרכים אחרים.</Muted>
-      {draft.ingredients.map((ing, n) => {
-        const { nut, source } = ingredientNutrition(ing, known);
-        const manualOpen = openNut.has(ing.id);
-        return (
-          <Card key={ing.id} style={{ gap: 8 }}>
-            <Field label={`מצרך ${n + 1}`} value={ing.name} onChangeText={(t) => rename(ing, t)} onBlur={() => patchIng(ing.id, splitLine)} placeholder="למשל: קמח כוסמין, או: 3/4 כפית אבקת אפייה" />
-            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
-              <NumField label="כמות" value={ing.qty} onChange={(q) => changeQty(ing, q)} width={110} />
-              <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                {UNITS.map((u) => <Chip key={u} label={u} selected={ing.unit === u} onPress={() => changeUnit(ing, u)} />)}
-              </View>
-            </View>
-
-            <Text style={{ fontSize: 13, color: source === 'manual' ? C.warning : source === 'unknown' ? C.danger : C.textMuted, textAlign: 'right' }}>
-              {source === 'unknown' || source === 'noqty' ? '' : `≈ ${Math.round(nut.kcal)} קל׳ · ${round1(nut.protein)} ג׳ חלבון · ${round1(nut.carbs)} ג׳ פחמימות · ${round1(nut.fat)} ג׳ שומן · `}{SOURCE_LABEL[source]}
-            </Text>
-            {notes[ing.id] ? <Muted>{notes[ing.id]}</Muted> : null}
-
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {ing.subs.length > 0 || openSubs.has(ing.id)
-                ? <LinkBtn label={`⇄ חלופה (${ing.subs.length})`} onPress={() => toggle(openSubs, setOpenSubs, ing.id)} />
-                : <LinkBtn label="+ הוספת חלופה" onPress={() => addSub(ing)} />}
-              <LinkBtn label={manualOpen ? 'סגירת עריכת ערכים' : 'עריכת ערכים תזונתיים'} onPress={() => toggle(openNut, setOpenNut, ing.id)} />
-              {source === 'unknown' && <LinkBtn label={offBusy === ing.id ? 'מחפשת...' : 'השלמה מ-Open Food Facts'} disabled={offBusy === ing.id} onPress={() => fillFromOff(ing)} />}
-              {ing.manualNut && <LinkBtn label="חזרה לערך אוטומטי" onPress={() => patchIng(ing.id, (x) => ({ ...x, manualNut: undefined, fromOff: undefined }))} />}
-              {draft.ingredients.length > 1 && <LinkBtn label="הסרת המצרך" danger onPress={() => setDraft((d) => ({ ...d, ingredients: d.ingredients.filter((x) => x.id !== ing.id) }))} />}
-            </View>
-
-            {manualOpen && (
-              <View style={{ gap: 6, backgroundColor: 'rgba(255,255,255,0.55)', borderRadius: 18, padding: 12 }}>
-                <Muted>ערכים למצרך כולו (לכמות שהוזנה). שינוי ידני מסומן "ערך ידני", לא נדרס, ונשמר במאגר האישי לשימוש עתידי (כשידוע משקל היחידה).</Muted>
-                <View style={{ flexDirection: 'row', gap: 6 }}>
-                  {NUT_KEYS.map(([k, label]) => <NumField key={k} label={label} value={round1(nut[k])} onChange={(v) => setManualNut(ing, k, v)} />)}
+      {openSubs.has(ing.id) && (
+        <View style={{ backgroundColor: C.primarySoft, borderRadius: 18, padding: 12, gap: 10 }}>
+          {ing.subs.length === 0 && <Muted>אין חלופות. אפשר להוסיף ידנית.</Muted>}
+          {ing.subs.map((s) => {
+            const q = subQty(ing, s);
+            return (
+              <View key={s.id} style={{ gap: 6 }}>
+                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+                  <View style={{ flex: 1 }}><Field label={s.manual ? 'חלופה (ידנית)' : 'חלופה (הצעה)'} value={s.name} onChangeText={(t) => editSubName(ing, s.id, t)} /></View>
+                  <NumField label={`כמות (${q.unit})`} value={q.qty == null ? null : Math.round(q.qty * 100) / 100} onChange={(v) => editSubQty(ing, s.id, v)} width={110} />
+                </View>
+                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                  <Text style={{ fontSize: 12.5, color: C.textMuted }}>יחס המרה ×{fmtNum(s.ratio)}{ing.qty == null ? ' · הזיני כמות למצרך כדי לחשב' : ` · ${qtyLabel(q.qty, q.unit)}`}</Text>
+                  <LinkBtn label="מחיקה" danger onPress={() => delSub(ing, s.id)} />
                 </View>
               </View>
-            )}
+            );
+          })}
+          <LinkBtn label="+ הוספת חלופה" onPress={() => addSub(ing)} />
+        </View>
+      )}
+    </>
+  );
 
-            {openSubs.has(ing.id) && (
-              <View style={{ backgroundColor: C.primarySoft, borderRadius: 18, padding: 12, gap: 10 }}>
-                {ing.subs.length === 0 && <Muted>אין חלופות. אפשר להוסיף ידנית.</Muted>}
-                {ing.subs.map((s) => {
-                  const q = subQty(ing, s);
-                  return (
-                    <View key={s.id} style={{ gap: 6 }}>
-                      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
-                        <View style={{ flex: 1 }}><Field label={s.manual ? 'חלופה (ידנית)' : 'חלופה (הצעה)'} value={s.name} onChangeText={(t) => editSubName(ing, s.id, t)} /></View>
-                        <NumField label={`כמות (${q.unit})`} value={q.qty == null ? null : Math.round(q.qty * 100) / 100} onChange={(v) => editSubQty(ing, s.id, v)} width={110} />
-                      </View>
-                      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                        <Text style={{ fontSize: 12.5, color: C.textMuted }}>יחס המרה ×{fmtNum(s.ratio)}{ing.qty == null ? ' · הזיני כמות למצרך כדי לחשב' : ` · ${qtyLabel(q.qty, q.unit)}`}</Text>
-                        <LinkBtn label="מחיקה" danger onPress={() => delSub(ing, s.id)} />
-                      </View>
-                    </View>
-                  );
-                })}
-                <LinkBtn label="+ הוספת חלופה" onPress={() => addSub(ing)} />
-              </View>
-            )}
-          </Card>
-        );
-      })}
-      <Btn label="+ הוספת מצרך" variant="secondary" onPress={() => setDraft((d) => ({ ...d, ingredients: [...d.ingredients, blankIng()] }))} />
-      <Btn label="חישוב והצעת חלופות לכל המצרכים" variant="secondary" onPress={suggestAll} />
+  const addButton = <Btn label="+ הוספת מצרך" variant="secondary" onPress={() => setDraft((d) => ({ ...d, ingredients: [...d.ingredients, blankIng()] }))} />;
+  const suggestButton = <Btn label="חישוב והצעת חלופות לכל המצרכים" variant="secondary" onPress={suggestAll} />;
 
-      {/* ── preparation ── */}
+  const prep = (
+    <>
       <Field label="אופן הכנה" value={draft.instructions} onChangeText={(instructions) => patch({ instructions })} multiline placeholder={'1. ...\n2. ...'} {...({ dir: 'rtl' } as object)} style={{ minHeight: 160, paddingTop: 10, textAlignVertical: 'top', writingDirection: 'rtl' }} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <LinkBtn label="✨ שיפור ניסוח" disabled={!draft.instructions.trim()} onPress={polish} />
@@ -420,13 +422,158 @@ export default function EditRecipeScreen() {
           <Muted>אפשר לתקן בשדה, או ללחוץ "החזרת הטקסט המקורי".</Muted>
         </View>
       )}
+    </>
+  );
+
+  const saveButton = <Btn label={isNew ? 'שמירת המתכון' : 'שמירת השינויים'} busy={busy} disabled={!draft.title.trim() || draft.categories.length === 0 || uploading} onPress={save} />;
+  const deleteButton = !isNew && <Btn label={confirmDelete ? 'בטוחה? לחצי שוב למחיקת המתכון' : 'מחיקת המתכון'} variant="danger" busy={busy} onPress={remove} />;
+  const cancelLink = (
+    <Pressable accessibilityRole="button" onPress={back} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: wide ? 10 : 0 }}>
+      <Text style={{ color: C.primaryDark, textAlign: 'center' }}>ביטול</Text>
+    </Pressable>
+  );
+  const heading = <Title>{isNew ? 'מתכון חדש' : 'עריכת מתכון'}</Title>;
+
+  if (!loaded) return <Screen wide={wide}><Loading /></Screen>;
+
+  // ───── computer: save at the top, details on the right, ingredients and preparation beside them ─────
+  if (wide) {
+    const head = (title: string, width?: number) => (
+      <View role="columnheader" style={width ? { width } : { flex: 1, minWidth: 0 }}>
+        <Text style={{ fontSize: 13.5, fontWeight: '600', color: C.text, textAlign: 'right' }}>{title}</Text>
+      </View>
+    );
+    return (
+      <Screen wide>
+        <Card style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <BackLink label="חזרה למתכונים" onPress={back} />
+            {heading}
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {saveButton}
+            {deleteButton}
+            {cancelLink}
+          </View>
+        </Card>
+        {error && <ErrorText>{error}</ErrorText>}
+
+        <View style={{ flexDirection: twoColumns ? 'row' : 'column', alignItems: twoColumns ? 'flex-start' : 'stretch', gap: 14 }}>
+          <View style={{ width: twoColumns ? 340 : undefined, gap: 14 }}>
+            <Card>{basics}</Card>
+            {nutritionCard}
+          </View>
+
+          <View style={{ flex: twoColumns ? 1 : undefined, minWidth: 0, gap: 14 }}>
+            <Disclosure title="מילוי מהיר של מתכון">{quickBody}</Disclosure>
+
+            <Card>
+              <Text style={{ fontSize: 16, fontWeight: '600', color: C.text, textAlign: 'right' }}>מצרכים</Text>
+              <Muted>{ingredientsHelp}</Muted>
+              <View role="table" aria-label="מצרכים">
+                <View role="row" style={{ flexDirection: 'row', gap: 8, backgroundColor: 'rgba(245,240,230,0.9)', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 10 }}>
+                  {head('מצרך')}{head('כמות', COL.qty)}{head('יחידה', COL.unit)}{head('קלוריות', COL.kcal)}{head('חלופות', COL.subs)}{head('', COL.remove)}
+                </View>
+                {draft.ingredients.map((ing, n) => {
+                  const { nut, source } = ingredientNutrition(ing, known);
+                  return (
+                    <View key={ing.id} style={{ paddingHorizontal: 10, paddingVertical: 10, gap: 8, borderBottomWidth: 1, borderBottomColor: C.border }}>
+                      <View role="row" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <View role="cell" style={{ flex: 1, minWidth: 0 }}>
+                          <TextInput accessibilityLabel={`מצרך ${n + 1}`} value={ing.name} onChangeText={(t) => rename(ing, t)} onBlur={() => patchIng(ing.id, splitLine)}
+                            placeholder="למשל: קמח כוסמין" placeholderTextColor="#8C7C72"
+                            style={{ ...GLASS.input, width: '100%', minHeight: 46, paddingHorizontal: 12, fontSize: 15.5, color: C.text, textAlign: 'right' }} />
+                        </View>
+                        <View role="cell" style={{ width: COL.qty }}><NumField hideLabel label={`כמות למצרך ${n + 1}`} value={ing.qty} onChange={(q) => changeQty(ing, q)} width={COL.qty} /></View>
+                        <View role="cell" style={{ width: COL.unit }}><UnitSelect label={`יחידה למצרך ${n + 1}`} value={ing.unit} units={UNITS} onChange={(u) => changeUnit(ing, u)} /></View>
+                        <View role="cell" style={{ width: COL.kcal }}><Text style={{ fontSize: 14, color: C.text, textAlign: 'right' }}>{source === 'unknown' || source === 'noqty' ? '—' : Math.round(nut.kcal)}</Text></View>
+                        <View role="cell" style={{ width: COL.subs, alignItems: 'flex-start' }}>{subsLink(ing)}</View>
+                        <View role="cell" style={{ width: COL.remove }}>
+                          {draft.ingredients.length > 1 && (
+                            <Pressable accessibilityRole="button" accessibilityLabel={`הסרת מצרך ${n + 1}`} onPress={() => removeIng(ing)} style={{ minHeight: 40, justifyContent: 'center' }}>
+                              <Text style={{ fontSize: 14, color: C.danger, textAlign: 'right' }}>הסרה</Text>
+                            </Pressable>
+                          )}
+                        </View>
+                      </View>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                        <Text style={{ fontSize: 13, color: sourceColor(source), textAlign: 'right', marginEnd: 6 }}>{macros(nut, source, false)}{sourceText(ing, source)}</Text>
+                        {valueLinks(ing, source)}
+                      </View>
+                      {notes[ing.id] ? <Muted>{notes[ing.id]}</Muted> : null}
+                      {panels(ing, nut)}
+                    </View>
+                  );
+                })}
+              </View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {addButton}
+                {suggestButton}
+              </View>
+            </Card>
+
+            <Card>{prep}</Card>
+          </View>
+        </View>
+      </Screen>
+    );
+  }
+
+  // ───── phone ─────
+  return (
+    <Screen>
+      <BackLink label="חזרה למתכונים" onPress={back} />
+      {heading}
+
+      <Card style={{ gap: 8 }}>
+        <Label>מילוי מהיר של מתכון</Label>
+        {quickBody}
+      </Card>
+
+      {basics}
+
+      {nutritionCard}
+
+      {/* ── ingredients ── */}
+      <Label>מצרכים</Label>
+      <Muted>{ingredientsHelp}</Muted>
+      {draft.ingredients.map((ing, n) => {
+        const { nut, source } = ingredientNutrition(ing, known);
+        return (
+          <Card key={ing.id} style={{ gap: 8 }}>
+            <Field label={`מצרך ${n + 1}`} value={ing.name} onChangeText={(t) => rename(ing, t)} onBlur={() => patchIng(ing.id, splitLine)} placeholder="למשל: קמח כוסמין, או: 3/4 כפית אבקת אפייה" />
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+              <NumField label="כמות" value={ing.qty} onChange={(q) => changeQty(ing, q)} width={110} />
+              <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {UNITS.map((u) => <Chip key={u} label={u} selected={ing.unit === u} onPress={() => changeUnit(ing, u)} />)}
+              </View>
+            </View>
+
+            <Text style={{ fontSize: 13, color: sourceColor(source), textAlign: 'right' }}>
+              {macros(nut, source, true)}{sourceText(ing, source)}
+            </Text>
+            {notes[ing.id] ? <Muted>{notes[ing.id]}</Muted> : null}
+
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {subsLink(ing)}
+              {valueLinks(ing, source)}
+              {draft.ingredients.length > 1 && <LinkBtn label="הסרת המצרך" danger onPress={() => removeIng(ing)} />}
+            </View>
+
+            {panels(ing, nut)}
+          </Card>
+        );
+      })}
+      {addButton}
+      {suggestButton}
+
+      {/* ── preparation ── */}
+      {prep}
 
       {error && <ErrorText>{error}</ErrorText>}
-      <Btn label={isNew ? 'שמירת המתכון' : 'שמירת השינויים'} busy={busy} disabled={!draft.title.trim() || draft.categories.length === 0 || uploading} onPress={save} />
-      {!isNew && <Btn label={confirmDelete ? 'בטוחה? לחצי שוב למחיקת המתכון' : 'מחיקת המתכון'} variant="danger" busy={busy} onPress={remove} />}
-      <Pressable accessibilityRole="button" onPress={back} style={{ minHeight: 44, justifyContent: 'center' }}>
-        <Text style={{ color: C.primaryDark, textAlign: 'center' }}>ביטול</Text>
-      </Pressable>
+      {saveButton}
+      {deleteButton}
+      {cancelLink}
     </Screen>
   );
 }
