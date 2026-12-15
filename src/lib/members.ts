@@ -29,6 +29,7 @@ export type MemberOverview = {
   entriesLeft: number | null; // null = unlimited or no plan
   bonusThisMonth: number; // entries added by hand for the current month
   paidThisMonth: boolean | null; // null = not relevant (no active membership this calendar month)
+  held: boolean; // her registration is paused for this month's payment (035)
   healthApproved: boolean | null; // null = not relevant (the admin) or couldn't check
   excellent: boolean; // "מצטיינת" in the month of `at`, by classes marked as attended (same rule as her profile)
   terms: { on: string | null } | null; // when she approved the current terms; null = not relevant or couldn't check
@@ -54,7 +55,7 @@ export async function fetchMembersOverview(at: string = todayYmd()): Promise<{ m
   const next = addDays(last, 1);
   const nextMonth = nextMonthOf(todayYmd());
   const ym = currentYearMonth();
-  const [p, m, b, inv, pay, health, bonus, came, accepted, details, legal] = await Promise.all([
+  const [p, m, b, inv, pay, health, bonus, came, accepted, details, legal, holds] = await Promise.all([
     supabase.from('profiles').select('id, email, first_name, last_name, phone, is_admin, created_at').order('first_name'),
     supabase.from('memberships').select('*').in('status', ['active', 'frozen']).order('created_at', { ascending: false }),
     // a cancelled class gives the entry back, so it doesn't count (same rule as entries_left, migration 021)
@@ -69,10 +70,12 @@ export async function fetchMembersOverview(at: string = todayYmd()): Promise<{ m
     supabase.from('terms_acceptances').select('user_id, version, accepted_at'),
     supabase.from('member_private').select('*'), // '*': the same code works before and after migration 034
     supabase.from('legal_versions').select('version').order('version', { ascending: false }).limit(1),
+    supabase.from('registration_holds').select('user_id').eq('year_month', ym), // none before migration 035
   ]);
   const profiles = (p.data as MemberProfile[]) ?? [];
   const memberships = (m.data as Membership[]) ?? [];
   const paid = new Set(((pay.data as { user_id: string }[]) ?? []).map((x) => x.user_id));
+  const onHold = new Set(((holds.data as { user_id: string }[] | null) ?? []).map((x) => x.user_id));
   const approvals = new Map(((health.data as { user_id: string; approved_on: string }[]) ?? []).map((x) => [x.user_id, x.approved_on]));
   const bonuses = new Map(((bonus.data as { membership_id: string; entries: number }[]) ?? []).map((x) => [x.membership_id, x.entries]));
   // the texts in force: the owner's latest version, or version 1 (the app's own) if she never edited them
@@ -101,7 +104,8 @@ export async function fetchMembersOverview(at: string = todayYmd()): Promise<{ m
     const own = privates.get(profile.id);
     const birth = details.error || profile.is_admin ? null
       : { date: own?.birth_date ?? null, age: own?.birth_date ? ageOn(own.birth_date) : null, parentApprovedOn: own?.parent_approved_on ?? null, changedAt: own?.birth_changed_at ?? null };
-    return { profile, membership, next: upcoming, entriesLeft, bonusThisMonth, paidThisMonth, healthApproved, excellent, terms, birth };
+    const held = onHold.has(profile.id) && !paid.has(profile.id);
+    return { profile, membership, next: upcoming, entriesLeft, bonusThisMonth, paidThisMonth, held, healthApproved, excellent, terms, birth };
   });
   const joined = new Set(profiles.map((x) => x.email.toLowerCase()));
   const pending = ((inv.data as Invite[]) ?? []).filter((i) => !joined.has(i.email.toLowerCase()))

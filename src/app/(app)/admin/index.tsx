@@ -35,6 +35,7 @@ export default function AdminHome() {
       <MenuCard icon="palette" title="סוגי אימונים" subtitle="שם, תיאור, צבע והערת תזכורת לכל סוג אימון" onPress={() => router.push('/admin/class-types' as never)} />
       <MenuCard icon="file" title="עריכת תקנון ונוהל פרטיות" subtitle="הנוסח שהמתאמנות מאשרות, ובחירה אם לבקש אישור מחדש" onPress={() => router.push('/admin/legal' as never)} />
       <MenuCard icon="calendarCheck" title="יומן גוגל של הסטודיו" subtitle="כל האימונים שהוספת, ביומן שלך אוטומטית" onPress={() => router.push('/admin/studio-calendar' as never)} />
+      <MenuCard icon="chart" title="נתוני שימוש" subtitle="אימונים, ביטולים, האפליקציה והמתכונים" onPress={() => router.push('/admin/usage' as never)} />
       <Muted>לניהול משתתפות, נוכחות וביטול של אימון מסוים: לוחצים על האימון בלשונית לו״ז.</Muted>
     </Screen>
   );

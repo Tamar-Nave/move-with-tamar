@@ -97,11 +97,20 @@ export function useClassRoster(cls: ClassRow, onChange?: () => void) {
 
   const removeWaiting = (r: RosterRow) => run(() => supabase.rpc('admin_cancel_booking', { p_booking: r.id, p_refund: true }));
 
+  // moving in from the waiting list: a full class asks first, and then goes over its capacity
+  const [overRow, setOverRow] = useState<RosterRow | null>(null);
+  const askMoveIn = (r: RosterRow) => (going.length >= cls.capacity ? setOverRow(r) : moveIn(r));
+  const moveInAnyway = async () => {
+    if (!overRow) return;
+    await moveIn(overRow);
+    setOverRow(null);
+  };
+
   return {
     loaded: all !== null, historyFailed: log === null, error, busy,
     going, waiting, cancelled, story, name, memberOf, outOfEntries,
     adding, setAdding, mode, setMode, pick, setPick, asWaitlist, setAsWaitlist, available, chosen, noEntries, addMember, closeAdd,
-    cancelRow, setCancelRow, doCancel, setAttended, moveIn, removeWaiting,
+    cancelRow, setCancelRow, doCancel, setAttended, removeWaiting, overRow, setOverRow, askMoveIn, moveInAnyway,
   };
 }
 

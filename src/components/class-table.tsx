@@ -101,7 +101,7 @@ export function ClassTable({ cls }: { cls: ClassRow }) {
           )}
 
           {tab === 'in' && <Going r={r} />}
-          {tab === 'wait' && <Waiting r={r} capacity={cls.capacity} />}
+          {tab === 'wait' && <Waiting r={r} />}
           {tab === 'cancel' && <Cancelled r={r} list={inGroup('cancel')} empty="אין ביטולים של הרשמה באימון הזה." joined="נרשמה ב־" entry />}
           {tab === 'waitcancel' && <Cancelled r={r} list={inGroup('waitcancel')} empty="אין ביטולים מרשימת ההמתנה." joined="הצטרפה ב־" />}
           {tab === 'expired' && <Expired r={r} list={inGroup('expired')} />}
@@ -206,26 +206,36 @@ function Going({ r }: { r: ClassRoster }) {
   );
 }
 
-function Waiting({ r, capacity }: { r: ClassRoster; capacity: number }) {
+function Waiting({ r }: { r: ClassRoster }) {
   const columns: Column[] = [{ title: 'שם', flex: 1.2 }, { title: 'הצטרפה ב־', flex: 1.6 }, { title: 'מנוי', flex: 1.4 }, { title: 'מקום בתור', width: 90 }, { title: '', width: 160 }];
   if (r.waiting.length === 0) return <Muted>אין אף אחת ברשימת ההמתנה.</Muted>;
-  const full = r.going.length >= capacity;
   return (
     <Table label="רשימת המתנה" columns={columns}>
       {r.waiting.map((b, i) => (
-        <Line key={b.id} columns={columns} cells={[
-          <Name key="n" name={r.name(b)} />,
-          <View key="t" style={{ gap: 2 }}>{times(r, b)}</View>,
-          <View key="p" style={{ gap: 2 }}>
-            <Words>{planText(r, b)}</Words>
-            {r.outOfEntries(b) && <Words warn>לא נשארו לה כניסות בחודש של האימון.</Words>}
-          </View>,
-          <Words key="q">{i + 1}</Words>,
-          <View key="x" style={{ flexDirection: 'row', gap: 8 }}>
-            <Act label="העברה לאימון" disabled={r.busy || full} onPress={() => r.moveIn(b)} />
-            <Act danger label="הסרה" onPress={() => r.removeWaiting(b)} />
-          </View>,
-        ]} />
+        <Fragment key={b.id}>
+          <Line columns={columns} cells={[
+            <Name key="n" name={r.name(b)} />,
+            <View key="t" style={{ gap: 2 }}>{times(r, b)}</View>,
+            <View key="p" style={{ gap: 2 }}>
+              <Words>{planText(r, b)}</Words>
+              {r.outOfEntries(b) && <Words warn>לא נשארו לה כניסות בחודש של האימון.</Words>}
+            </View>,
+            <Words key="q">{i + 1}</Words>,
+            <View key="x" style={{ flexDirection: 'row', gap: 8 }}>
+              <Act label="העברה לאימון" disabled={r.busy} onPress={() => r.askMoveIn(b)} />
+              <Act danger label="הסרה" onPress={() => r.removeWaiting(b)} />
+            </View>,
+          ]} />
+          {r.overRow?.id === b.id && (
+            <View style={{ backgroundColor: C.primarySoft, borderRadius: 18, padding: 14, gap: 10, marginVertical: 8 }}>
+              <Text style={{ fontSize: 14, color: C.text, textAlign: 'right' }}>האימון מלא. להכניס אותה בכל זאת?</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <Btn label="כן, להכניס" busy={r.busy} onPress={r.moveInAnyway} />
+                <Btn label="לא" variant="secondary" onPress={() => r.setOverRow(null)} />
+              </View>
+            </View>
+          )}
+        </Fragment>
       ))}
     </Table>
   );

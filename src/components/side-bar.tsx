@@ -22,6 +22,7 @@ const ADMIN: Item[] = [
   { label: 'סוגי אימונים', path: '/admin/class-types' },
   { label: 'עריכת תקנון ונוהל', path: '/admin/legal' },
   { label: 'יומן גוגל', path: '/admin/studio-calendar' },
+  { label: 'נתוני שימוש', path: '/admin/usage' },
 ];
 
 const isActive = (path: string, item: Item) =>

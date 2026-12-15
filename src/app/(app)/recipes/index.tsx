@@ -4,10 +4,12 @@ import { Image, Pressable, Text, TextInput, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { RecipeDisclaimer } from '@/components/recipe-disclaimer';
+import { RatingLine } from '@/components/recipe-reviews';
 import { Chip, C, Loading, Muted, Screen, Title } from '@/components/ui';
 import { gridOf, TitleRow } from '@/components/wide-layout';
 import { useAuth } from '@/lib/auth';
 import { RECIPE_CATEGORIES, recipeCategories, type Recipe } from '@/lib/recipes';
+import { fetchRatings, type Rating } from '@/lib/reviews';
 import { supabase } from '@/lib/supabase';
 import { GLASS } from '@/lib/theme';
 import { useWideAdmin } from '@/lib/use-wide-admin';
@@ -19,10 +21,12 @@ export default function RecipesScreen() {
   const [recipes, setRecipes] = useState<Recipe[] | null>(null);
   const [favs, setFavs] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState('');
+  const [ratings, setRatings] = useState<Record<string, Rating> | null>(null); // null: not available
   const [filter, setFilter] = useState<string>('all');
 
   const load = useCallback(async () => {
     if (!session) return;
+    fetchRatings().then(setRatings);
     const [r, f] = await Promise.all([
       supabase.from('recipes').select('*, recipe_ingredients(text)').order('created_at', { ascending: false }),
       supabase.from('recipe_favorites').select('recipe_id').eq('user_id', session.user.id),
@@ -98,6 +102,7 @@ export default function RecipesScreen() {
               <Text numberOfLines={2} style={{ fontSize: 15, fontWeight: '600', color: C.text, textAlign: 'right' }}>{r.title}</Text>
               <Text style={{ fontSize: 12, color: C.textMuted, textAlign: 'right' }}>{recipeCategories(r).join(', ')}{r.minutes ? ` · ${r.minutes} דק׳` : ''}</Text>
               {r.calories ? <Text style={{ fontSize: 12, color: C.textMuted, textAlign: 'right' }}>{r.calories} קל׳{r.protein_g ? ` · ${r.protein_g} ג׳ חלבון` : ''}</Text> : null}
+              {ratings && <RatingLine {...ratings[r.id]} />}
             </View>
           </Pressable>
         ))}

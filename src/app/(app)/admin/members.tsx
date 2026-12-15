@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Field } from '@/components/field';
 import { MemberDetail } from '@/components/member-detail';
+import { PaymentCard } from '@/components/payment-card';
 import { PendingInvite } from '@/components/pending-invite';
 import { PlanPicker } from '@/components/plan-picker';
 import { ExcellentBadge } from '@/components/profile-parts';
@@ -128,6 +129,8 @@ export default function MembersScreen() {
 
   const renewal = members && nextMonth && <RenewalCard members={members} month={nextMonth} onChanged={changedHere} />;
 
+  const payments = members && <PaymentCard members={members} onChanged={changedHere} />;
+
   const asked = members?.filter((x) => x.terms) ?? [];
   const approvals = asked.length > 0 && (
     <Card style={{ gap: 4 }}>
@@ -167,7 +170,7 @@ export default function MembersScreen() {
   );
 
   const memberRow = (row: MemberOverview) => {
-    const { profile, membership, next, entriesLeft, paidThisMonth, healthApproved, excellent, terms, birth: details } = row;
+    const { profile, membership, next, entriesLeft, paidThisMonth, held, healthApproved, excellent, terms, birth: details } = row;
     const unpaid = paidThisMonth === false;
     const chosen = wide && profile.id === selected?.profile.id;
     return (
@@ -189,6 +192,7 @@ export default function MembersScreen() {
           <View style={{ alignItems: 'flex-end', gap: 6 }}>
             {!membership ? <Badge label="ללא מנוי" tone="gray" />
               : membership.status === 'frozen' ? <Badge label="מוקפא" tone="orange" />
+              : held && unpaid ? <Badge label="ההרשמה מושהית" tone="orange" />
               : entriesLeft !== null && entriesLeft <= 1 ? <Badge label="כמעט נגמר" tone="orange" />
               : <Badge label="פעיל" tone="green" />}
             {nextMonth && next && next.id !== membership?.id && next.status === 'active' && <Badge label={`${nextMonth.name} ✓`} tone="brand" />}
@@ -248,6 +252,7 @@ export default function MembersScreen() {
         <ScrollView style={{ flexGrow: 0, flexShrink: 0, width: 390 }} contentContainerStyle={{ padding: 20, gap: 12 }} keyboardShouldPersistTaps="handled">
           <Title>מתאמנות ומנויים</Title>
           {renewal}
+          {payments}
           {approvals}
           <Field label="חיפוש מתאמנת" placeholder="חיפוש לפי שם" value={search} onChangeText={setSearch} />
           <Btn label={inviting ? 'סגירת ההזמנה' : '+ הזמנת מתאמנת חדשה'} variant="secondary" onPress={() => setInviting(!inviting)} />
@@ -273,6 +278,8 @@ export default function MembersScreen() {
       <Title>מתאמנות ומנויים</Title>
 
       {renewal}
+
+      {payments}
 
       {approvals}
 

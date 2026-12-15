@@ -5,12 +5,14 @@ import { Text, View } from 'react-native';
 import { MessageCard, NextClassCard, SubscriptionCard, type HomePlan } from '@/components/home-cards';
 import { InstallPrompt } from '@/components/install-prompt';
 import { Monogram } from '@/components/monogram';
+import { PaymentNotice } from '@/components/payment-notice';
 import { C, Loading, Screen } from '@/components/ui';
 import { Split } from '@/components/wide-layout';
 import { useAuth } from '@/lib/auth';
 import { BRAND } from '@/lib/brand';
 import { type ClassRow } from '@/lib/classes';
 import { dateTimeLabel, todayYmd } from '@/lib/dates';
+import { fetchMyPaymentStatus, type PaymentStatus } from '@/lib/payments';
 import { fetchMonthUsage } from '@/lib/progress';
 import { supabase } from '@/lib/supabase';
 import { useWideAdmin } from '@/lib/use-wide-admin';
@@ -27,11 +29,12 @@ export default function HomeScreen() {
   const [usage, setUsage] = useState({ charged: 0, booked: 0 });
   const [left, setLeft] = useState<number | null>(null);
   const [message, setMessage] = useState<Message | null>(null);
+  const [payment, setPayment] = useState<PaymentStatus | null>(null);
 
   const load = useCallback(async () => {
     if (!session) return;
     const today = todayYmd();
-    const [b, m, e, msg, monthUsage] = await Promise.all([
+    const [b, m, e, msg, monthUsage, paymentStatus] = await Promise.all([
       supabase.from('bookings').select('status, classes!inner(*, class_types(*))').eq('user_id', session.user.id).eq('status', 'booked')
         .gte('classes.starts_at', new Date().toISOString()),
       supabase.from('memberships').select('plan, entries_per_month, ends_on').eq('user_id', session.user.id).eq('status', 'active')
@@ -39,7 +42,9 @@ export default function HomeScreen() {
       supabase.rpc('my_entries_left'),
       supabase.from('messages').select('id, title, body, audience, created_at').order('created_at', { ascending: false }).limit(10),
       fetchMonthUsage(session.user.id),
+      fetchMyPaymentStatus(),
     ]);
+    setPayment(paymentStatus);
     const classes = ((b.data as unknown as { classes: ClassRow }[]) ?? []).map((x) => x.classes)
       .filter((c) => c.status === 'scheduled').sort((x, y) => x.starts_at.localeCompare(y.starts_at));
     setNext(classes[0] ?? null);
@@ -69,6 +74,8 @@ export default function HomeScreen() {
       <Text style={{ fontSize: 28, fontWeight: '600', letterSpacing: -0.4, color: C.text, textAlign: 'right', marginTop: 6 }}>שלום, {profile?.first_name ?? ''}</Text>
 
       <InstallPrompt dismissible />
+
+      {payment && <PaymentNotice status={payment} />}
 
       {!loaded && <Loading />}
 

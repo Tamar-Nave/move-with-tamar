@@ -1,14 +1,16 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { RecipeDisclaimer } from '@/components/recipe-disclaimer';
+import { ReviewForm, ReviewsCard } from '@/components/recipe-reviews';
 import { Segmented } from '@/components/segmented';
 import { BackLink, Card, C, Loading, Screen, Title } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { RECIPE_SELECT, ingredientLine, recipeCategories, shownSubstitutes, type Recipe } from '@/lib/recipes';
 import { qtyLabel } from '@/lib/recipe-engine';
+import { fetchReviews, type Review } from '@/lib/reviews';
 import { supabase } from '@/lib/supabase';
 import { GLASS, webOnly } from '@/lib/theme';
 import { useWideAdmin } from '@/lib/use-wide-admin';
@@ -16,13 +18,19 @@ import { useWideAdmin } from '@/lib/use-wide-admin';
 export default function RecipeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const wide = useWideAdmin();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [fav, setFav] = useState(false);
   const [tab, setTab] = useState<'ingredients' | 'steps'>('ingredients');
   const [openSubs, setOpenSubs] = useState<Set<number>>(new Set());
+
+  // null until loaded, and before the reviews migration: then there is no card
+  const [reviews, setReviews] = useState<Review[] | null>(null);
+  const [writing, setWriting] = useState(false);
+  const loadReviews = useCallback(() => { fetchReviews(id).then(setReviews); }, [id]);
+  useEffect(() => { if (session) loadReviews(); }, [session, loadReviews]);
 
   useEffect(() => {
     if (!session) return;
@@ -48,6 +56,15 @@ export default function RecipeScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/recipes' as never));
   if (!loaded) return <Screen><Loading /></Screen>;
   if (!recipe) return <Screen><BackLink label="חזרה למתכונים" onPress={back} /><Title>המתכון לא נמצא</Title></Screen>;
+
+  if (writing) {
+    return (
+      <Screen>
+        <ReviewForm recipeId={recipe.id} mine={reviews?.find((r) => r.mine)} onCancel={() => setWriting(false)}
+          onDone={() => { setWriting(false); loadReviews(); }} />
+      </Screen>
+    );
+  }
 
   const nutrition = [
     ['קלוריות', recipe.calories, ''], ['חלבון', recipe.protein_g, ' ג׳'], ['פחמימות', recipe.carbs_g, ' ג׳'], ['שומן', recipe.fat_g, ' ג׳'],
@@ -132,6 +149,7 @@ export default function RecipeScreen() {
             <Card style={side}>{sectionTitle('אופן הכנה')}{stepsText}</Card>
           </View>
         </View>
+        {reviews && <ReviewsCard reviews={reviews} admin={!!profile?.is_admin} onWrite={() => setWriting(true)} onDeleted={loadReviews} />}
         <RecipeDisclaimer />
       </Screen>
     );
@@ -157,6 +175,7 @@ export default function RecipeScreen() {
           {stepsText}
         </Card>
       )}
+      {reviews && <ReviewsCard reviews={reviews} admin={!!profile?.is_admin} onWrite={() => setWriting(true)} onDeleted={loadReviews} />}
       <RecipeDisclaimer />
     </Screen>
   );

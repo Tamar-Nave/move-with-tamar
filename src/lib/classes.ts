@@ -57,6 +57,7 @@ const ERRORS: Record<string, string> = {
   no_active_membership: 'אין לך מנוי פעיל. כדאי לפנות לתמר.',
   already_registered: 'את כבר רשומה לאימון הזה.',
   no_entries_left: 'נגמרו הכניסות שלך החודש. כדאי לפנות לתמר.',
+  registration_paused: 'ההרשמה לאימונים מושהית עד להסדרת התשלום.',
   offer_expired: 'ההצעה פגה, והמקום עבר לבאה בתור.',
   cancellation_closed: 'זמן הביטול עבר. לביטול כדאי לפנות לתמר.',
   booking_not_found: 'ההרשמה לא נמצאה.',

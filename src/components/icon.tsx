@@ -20,6 +20,7 @@ const SHAPES = {
   plus: <><Circle cx={12} cy={12} r={9} /><Path d="M12 8v8M8 12h8" /></>,
   megaphone: <Path d="m3 11 16-6v14L3 13zM7 14v4a2 2 0 0 0 4 0v-2.5M22 10v4" />,
   food: <Path d="M5 3v6a3 3 0 0 0 6 0V3M8 3v18M18 21V3c-2.5 1.5-4 4.5-4 8h4" />,
+  chart: <Path d="M4 20V11M10 20V4M16 20v-7M22 20H2" />,
   palette: <><Path d="M12 3a9 9 0 1 0 0 18c1.7 0 2-1.2 1.3-2.2-.8-1.2 0-2.8 1.7-2.8h2a4 4 0 0 0 4-4c0-5-4-9-9-9z" /><Circle cx={7.5} cy={11.5} r={1} /><Circle cx={10.5} cy={7.5} r={1} /><Circle cx={15} cy={7.5} r={1} /></>,
   file: <Path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8" />,
 };

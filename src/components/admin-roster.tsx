@@ -63,24 +63,32 @@ export function AdminRoster({ cls, onChange }: { cls: ClassRow; onChange?: () =>
       <Text style={{ fontSize: 18, fontWeight: '600', color: C.text, textAlign: 'right' }}>רשימת המתנה</Text>
       {waiting.length === 0 && <Muted>אין אף אחת ברשימת ההמתנה.</Muted>}
       {waiting.map((b, i) => (
-        <Card key={b.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ fontSize: 16, color: C.text, textAlign: 'right' }}>{i + 1}. {name(b)}</Text>
-            {times(b)}
-            {r.outOfEntries(b) && (
-              <Text style={{ fontSize: 13, color: C.warning, textAlign: 'right' }}>לא נשארו לה כניסות בחודש של האימון.</Text>
-            )}
+        <Card key={b.id} style={{ gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontSize: 16, color: C.text, textAlign: 'right' }}>{i + 1}. {name(b)}</Text>
+              {times(b)}
+              {r.outOfEntries(b) && (
+                <Text style={{ fontSize: 13, color: C.warning, textAlign: 'right' }}>לא נשארו לה כניסות בחודש של האימון.</Text>
+              )}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 4 }}>
+              <Pressable accessibilityRole="button" disabled={busy} onPress={() => r.askMoveIn(b)}
+                style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: 'center' }}>
+                <Text style={{ color: C.primaryDark, fontSize: 15 }}>העברה לאימון</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={() => r.removeWaiting(b)} style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: 'center' }}>
+                <Text style={{ color: C.danger, fontSize: 15 }}>הסרה</Text>
+              </Pressable>
+            </View>
           </View>
-          <View style={{ flexDirection: 'row', gap: 4 }}>
-            <Pressable accessibilityRole="button" disabled={busy || going.length >= cls.capacity}
-              onPress={() => r.moveIn(b)}
-              style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', opacity: going.length >= cls.capacity ? 0.4 : 1 }}>
-              <Text style={{ color: C.primaryDark, fontSize: 15 }}>העברה לאימון</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => r.removeWaiting(b)} style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: 'center' }}>
-              <Text style={{ color: C.danger, fontSize: 15 }}>הסרה</Text>
-            </Pressable>
-          </View>
+          {r.overRow?.id === b.id && (
+            <View style={{ backgroundColor: C.primarySoft, borderRadius: 18, padding: 14, gap: 8 }}>
+              <Text style={{ fontSize: 14, color: C.text, textAlign: 'right' }}>האימון מלא. להכניס אותה בכל זאת?</Text>
+              <Btn label="כן, להכניס" busy={busy} onPress={r.moveInAnyway} />
+              <Btn label="לא" variant="secondary" onPress={() => r.setOverRow(null)} />
+            </View>
+          )}
         </Card>
       ))}
 

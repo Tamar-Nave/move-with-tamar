@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 
 import { AddToCalendar } from '@/components/add-to-calendar';
+import { PaymentNotice } from '@/components/payment-notice';
 import { BackLink, Badge, Btn, Card, C, ErrorText, Loading, Muted, Screen, Title } from '@/components/ui';
 import { gridOf, Split } from '@/components/wide-layout';
 import { useAuth } from '@/lib/auth';
@@ -13,6 +14,7 @@ import {
 } from '@/lib/classes';
 import { dateTimeLabel, timeLabel, todayYmd, ymdOf } from '@/lib/dates';
 import { monthName } from '@/lib/membership-months';
+import { fetchMyPaymentStatus, type PaymentStatus } from '@/lib/payments';
 import { supabase } from '@/lib/supabase';
 import { useNow } from '@/lib/use-now';
 import { useWideAdmin } from '@/lib/use-wide-admin';
@@ -30,15 +32,18 @@ export default function ClassDetailScreen() {
   const [loaded, setLoaded] = useState(false);
   const [showAll, setShowAll] = useState<boolean | null>(null); // null = not chosen: closed on a phone, open on a computer
   const [confirmCancelClass, setConfirmCancelClass] = useState(false);
+  const [payment, setPayment] = useState<PaymentStatus | null>(null);
 
   const load = useCallback(async () => {
-    const [c, r, b] = await Promise.all([
+    const [c, r, b, p] = await Promise.all([
       supabase.from('classes').select(CLASS_SELECT).eq('id', id).single(),
       fetchRoster(id),
       session
         ? supabase.from('bookings').select('id, class_id, status, offer_expires_at').eq('class_id', id).eq('user_id', session.user.id).neq('status', 'cancelled').maybeSingle()
         : Promise.resolve({ data: null }),
+      fetchMyPaymentStatus(),
     ]);
+    setPayment(p);
     setCls((c.data as ClassRow | null) ?? null);
     setRoster(r);
     setMine((b.data as MyBooking | null) ?? null);
@@ -67,6 +72,7 @@ export default function ClassDetailScreen() {
   }
 
   const listOpen = showAll ?? wide;
+  const paused = payment?.state === 'held';
 
   if (!loaded) return <Screen wide={wide}><Loading /></Screen>;
   if (!cls) return <Screen><Title>האימון לא נמצא</Title><Btn label="חזרה ללו״ז" variant="secondary" onPress={() => router.back()} /></Screen>;
@@ -141,6 +147,8 @@ export default function ClassDetailScreen() {
 
       {error && <ErrorText>{error}</ErrorText>}
 
+      {paused && !started && mine?.status !== 'booked' && <PaymentNotice status={payment} />}
+
       {mine?.status === 'booked' && (
         <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -173,7 +181,7 @@ export default function ClassDetailScreen() {
       {!mine && (
         started ? <Btn label="האימון כבר התחיל" onPress={() => {}} disabled />
         : opensAt > now ? <Btn label={`ההרשמה נפתחת ב־${dateTimeLabel(cls.registration_opens_at)}`} onPress={() => {}} disabled />
-        : <Btn label={full ? 'הצטרפות לרשימת ההמתנה' : 'הרשמה לאימון'} busy={busy} onPress={() => act(() => supabase.rpc('book_class', { p_class: cls.id }))} />
+        : <Btn label={full ? 'הצטרפות לרשימת ההמתנה' : 'הרשמה לאימון'} busy={busy} disabled={paused} onPress={() => act(() => supabase.rpc('book_class', { p_class: cls.id }))} />
       )}
 
       {profile?.is_admin && (
