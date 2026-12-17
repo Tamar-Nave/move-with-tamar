@@ -1,40 +1,21 @@
-// A card with text on the right and a progress ring inside a tinted tile on the left
+// A card with text on the right and this month's kettlebell inside a tinted tile on the left
 // ("המנוי שלי" on the home screen, the monthly goal on the profile).
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 
+import { Kettlebell } from '@/components/kettlebell';
 import { C, Card } from '@/components/ui';
 import { webOnly } from '@/lib/theme';
 
-const SIZE = 88;
-const STROKE = 8;
-const R = 36;
-const LENGTH = 2 * Math.PI * R;
-
-/** `fraction` is 0..1. `halo` adds a soft outer circle (used when there is no upper limit). */
-export function Ring({ fraction, value, halo, label }: { fraction: number; value: string | number; halo?: boolean; label: string }) {
-  const gradient = 'ring' + useId().replace(/[^a-zA-Z0-9]/g, '');
-  const filled = Math.max(0, Math.min(1, fraction));
+/** The kettlebell and, under it, how many classes she attended. `goal` is only what fills it. */
+export function MonthKettlebell({ attended, goal, unlimited, memoryKey }: { attended: number; goal: number; unlimited: boolean; memoryKey: string }) {
   return (
-    <View style={[s.ring, halo && { marginVertical: 4 }]} accessible accessibilityLabel={label}>
-      {halo && <View style={s.halo} />}
-      <View style={s.disc} />
-      <Svg width={SIZE} height={SIZE} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
-        <Defs>
-          <LinearGradient id={gradient} x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor="#9A4630" />
-            <Stop offset="1" stopColor="#D28C69" />
-          </LinearGradient>
-        </Defs>
-        <Circle cx={SIZE / 2} cy={SIZE / 2} r={R} stroke="rgba(255,255,255,0.85)" strokeWidth={STROKE} fill="none" />
-        {filled > 0 && (
-          <Circle cx={SIZE / 2} cy={SIZE / 2} r={R} stroke={`url(#${gradient})`} strokeWidth={STROKE} fill="none" strokeLinecap="round"
-            strokeDasharray={`${LENGTH * filled} ${LENGTH}`} />
-        )}
-      </Svg>
-      <Text style={s.value}>{value}</Text>
-    </View>
+    <>
+      <Kettlebell size={112} fraction={goal ? attended / goal : 0} memoryKey={memoryKey}
+        label={unlimited ? `${attended} אימונים החודש` : `${attended} מתוך ${goal} אימונים החודש`} />
+      <Text style={s.value}>{attended}</Text>
+      <RingCaption>{unlimited ? 'אימונים החודש' : 'אימונים'}</RingCaption>
+    </>
   );
 }
 
@@ -61,12 +42,6 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(237,214,191,0.55)',
     ...webOnly({ backgroundImage: 'linear-gradient(150deg, rgba(237,214,191,0.72), rgba(240,237,230,0.7))' }),
   },
-  ring: { width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center', ...webOnly({ filter: 'drop-shadow(0 6px 10px rgba(166,78,55,0.22))' }) },
-  disc: { position: 'absolute', top: 11, bottom: 11, left: 11, right: 11, borderRadius: SIZE, backgroundColor: 'rgba(255,255,255,0.85)' },
-  halo: {
-    position: 'absolute', top: -5, bottom: -5, left: -5, right: -5, borderRadius: SIZE, borderWidth: 1, borderColor: 'rgba(166,78,55,0.4)',
-    ...webOnly({ boxShadow: '0 0 20px #EDD6BF' }),
-  },
-  value: { fontSize: 22, fontWeight: '600', color: '#5C4A42' },
+  value: { fontSize: 22, fontWeight: '700', color: '#5C4A42', writingDirection: 'ltr', lineHeight: 26 },
   caption: { fontSize: 12, fontWeight: '600', color: '#5C4A42', textAlign: 'center', lineHeight: 15 },
 });

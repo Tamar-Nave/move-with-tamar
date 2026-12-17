@@ -2,6 +2,7 @@ import { Tabs, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HealthPopup } from '@/components/health';
+import { MedalPopup } from '@/components/medal-popup';
 import { ConsentGate } from '@/components/legal-parts';
 import { SideBar } from '@/components/side-bar';
 import { tabIcon, tabScreenOptions } from '@/components/tab-bar';
@@ -41,6 +42,7 @@ export default function AppLayout() {
         <Tabs.Screen name="messages" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />
         {/* Reached from the profile's "תקנון ונוהל פרטיות" row, not from the tab bar. */}
         <Tabs.Screen name="legal" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />
+        <Tabs.Screen name="medals" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />
         <Tabs.Screen name="personal" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />
         <Tabs.Screen
           name="admin"
@@ -49,7 +51,7 @@ export default function AppLayout() {
         />
       </Tabs>
       {/* the approval of the terms comes first; other pop-ups wait for it */}
-      <ConsentGate><HealthPopup /></ConsentGate>
+      <ConsentGate><HealthPopup /><MedalPopup /></ConsentGate>
     </>
   );
 }

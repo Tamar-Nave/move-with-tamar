@@ -21,6 +21,8 @@ A 34-second walkthrough of the app. It was built in code with HyperFrames from t
 - Add a class to Google Calendar, Apple Calendar or another calendar app (`.ics`), choosing once
 - Subscription status, entries used this month, "my bookings" (upcoming and past)
 - Monthly progress: attended classes, a weekly streak and an achievement badge
+- A monthly goal drawn as a ceramic kettlebell that fills with every attended class, and a medal for each completed month, kept in a personal gallery
+- Recipe ratings and reviews, with a photo
 - Health declaration: save the blank Ministry of Health form and see when it was approved
 - Recipe library with search, categories, favourites, nutrition values and ingredient substitutes
 - Push notifications: registration opening, class reminders, schedule changes, waitlist offers, cancellations, studio announcements and birthday greetings
@@ -34,6 +36,9 @@ A 34-second walkthrough of the app. It was built in code with HyperFrames from t
 - Renew next month's memberships for everyone in one step
 - Member history: entries used, upcoming and past bookings, cancellations, payments and earlier memberships
 - Edit existing classes, attendance, manual booking and cancellation, announcements from templates
+- Pause registration for unpaid memberships, by hand or automatically, with a notice to the member
+- Members' medals, and a usage numbers screen (classes, cancellations, app use, recipes)
+- Delete a member together with all of their data
 - Custom class types with their own name, colour and reminder note
 - Health declaration tracking: only the approval and its date are stored, never the filled form
 - Edit the terms and privacy policy in the app, with every version kept; a flag for minors who still need parental consent
@@ -82,7 +87,7 @@ src/app/          screens (Expo Router): home, schedule, recipes, admin, profile
 src/components/   shared UI and design system, MFA settings, notification settings, install prompt
 src/lib/          Supabase client, auth, dates (Israel time), classes, members, progress, recipes, calendar, push, theme
 worker/           Cloudflare Worker (static assets, calendar files and feeds, notification cron)
-supabase/migrations/   database schema and policies, numbered 001 to 034
+supabase/migrations/   database schema and policies, numbered 001 to 040
 supabase/rollback/     undo scripts for the later migrations
 supabase/checks/       read-only check that the database matches the migrations
 supabase/tools/        one-off maintenance queries

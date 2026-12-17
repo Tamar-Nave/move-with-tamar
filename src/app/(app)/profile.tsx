@@ -2,6 +2,7 @@ import { Platform, Text } from 'react-native';
 
 import { HealthRow } from '@/components/health';
 import { LegalRow } from '@/components/legal-parts';
+import { MedalsRow } from '@/components/medals-row';
 import { PersonalRow } from '@/components/personal-row';
 import { ProfileSummary } from '@/components/profile-summary';
 import { InstallPrompt } from '@/components/install-prompt';
@@ -20,6 +21,7 @@ export default function ProfileScreen() {
     <Screen wide={wide}>
       <Split wide={wide} first={<>
       <ProfileSummary />
+      {profile && <MedalsRow />}
       <Text style={{ fontSize: 14, color: C.textMuted, textAlign: 'right', writingDirection: 'ltr' }}>{profile?.email}</Text>
 
       {profile && !profile.is_admin && <HealthRow />}

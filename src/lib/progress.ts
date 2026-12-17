@@ -26,6 +26,13 @@ export function computeProgress(attendedStarts: string[], today: string = todayY
 /** An unlimited plan earns "מצטיינת" from this many attended classes in a month. */
 export const UNLIMITED_EXCELLENT = 10;
 
+/** An unlimited plan has no quota: the kettlebell is full, and the month's medal earned, at this many classes. */
+export const UNLIMITED_MEDAL = 12; // the same number is in my_medals() (migration 037)
+
+/** What fills the kettlebell. A manual extra entry doesn't raise it. */
+export const monthGoal = (plan: NonNullable<GoalPlan>): number =>
+  plan.plan === 'unlimited' ? UNLIMITED_MEDAL : plan.entries_per_month;
+
 /** How many attended classes this month earn "מצטיינת" on a plan. */
 export const neededForExcellent = (plan: NonNullable<GoalPlan>): number =>
   plan.plan === 'unlimited' ? UNLIMITED_EXCELLENT : Math.ceil(plan.entries_per_month * 0.75);
@@ -40,7 +47,9 @@ export function isExcellent(p: Progress, plan: GoalPlan): boolean {
 export async function fetchMyProgress(userId: string): Promise<{ progress: Progress; plan: (GoalPlan & { ends_on: string }) | null }> {
   const today = todayYmd();
   const [b, m] = await Promise.all([
-    supabase.from('bookings').select('classes!inner(starts_at)').eq('user_id', userId).eq('attended', true),
+    // a cancelled registration or class may still carry the mark: it doesn't count
+    supabase.from('bookings').select('classes!inner(starts_at, status)').eq('user_id', userId).eq('attended', true)
+      .eq('status', 'booked').neq('classes.status', 'cancelled'),
     supabase.from('memberships').select('plan, entries_per_month, ends_on').eq('user_id', userId).eq('status', 'active')
       .lte('starts_on', today).gte('ends_on', today).order('created_at', { ascending: false }).limit(1),
   ]);

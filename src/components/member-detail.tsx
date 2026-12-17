@@ -18,14 +18,16 @@ import {
 import { setHealthApproved } from '@/lib/health';
 import { monthOf, type Month } from '@/lib/membership-months';
 import { planColumns, planLabel, validChoice, type PlanChoice } from '@/lib/plans';
+import { deleteAvatarFile } from '@/lib/profile';
 import { supabase } from '@/lib/supabase';
 
-export function MemberDetail({ id, wide, before, refresh, onChanged }: {
+export function MemberDetail({ id, wide, before, refresh, onChanged, onDeleted }: {
   id: string;
   wide?: boolean; // two columns: the lists, and the membership cards beside them
   before?: ReactNode; // shown above her name once loaded
   refresh?: number; // changes when something about her was changed outside this component
   onChanged?: () => void; // she was changed here
+  onDeleted?: () => void; // she was deleted here, with all her data
 }) {
   const [m, setM] = useState<MemberOverview | null>(null);
   const [nextMonth, setNextMonth] = useState<Month | null>(null);
@@ -35,6 +37,8 @@ export function MemberDetail({ id, wide, before, refresh, onChanged }: {
   const [born, setBorn] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [deleting, setDeleting] = useState(false); // the "are you sure" is open
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const r = await fetchMembersOverview();
@@ -46,6 +50,20 @@ export function MemberDetail({ id, wide, before, refresh, onChanged }: {
   }, [id]);
   useEffect(() => { load(); }, [load, refresh]);
   const changed = async () => { await load(); onChanged?.(); };
+
+  async function remove() {
+    setBusy(true);
+    setDeleteError(null);
+    const { error } = await supabase.rpc('admin_delete_member', { p_user: id });
+    if (error) {
+      setBusy(false);
+      setDeleteError('לא הצלחנו למחוק. נסי שוב.');
+      return;
+    }
+    await deleteAvatarFile(id); // the database can't remove the photo file itself
+    setBusy(false);
+    onDeleted?.();
+  }
 
   async function run(label: string, fn: () => PromiseLike<{ error: unknown }>) {
     setBusy(true);
@@ -180,6 +198,16 @@ export function MemberDetail({ id, wide, before, refresh, onChanged }: {
       )}
 
       {msg && (msg.ok ? <Text style={{ color: C.success, textAlign: 'right' }}>{msg.text}</Text> : <ErrorText>{msg.text}</ErrorText>)}
+
+      {!profile.is_admin && (deleting ? (
+        <Card style={{ gap: 10 }}>
+          <Text style={{ fontSize: 16, fontWeight: '600', color: C.text, textAlign: 'right' }}>למחוק את {fullName(profile)}?</Text>
+          <Muted>כל הנתונים שלה יימחקו ואי אפשר לשחזר.</Muted>
+          {deleteError && <ErrorText>{deleteError}</ErrorText>}
+          <Btn label="כן, למחוק" variant="danger" busy={busy} onPress={remove} />
+          <Btn label="ביטול" variant="secondary" onPress={() => { setDeleting(false); setDeleteError(null); }} />
+        </Card>
+      ) : <Btn label="מחיקת המתאמנת" variant="danger" onPress={() => setDeleting(true)} />)}
     </>
   );
 

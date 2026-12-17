@@ -11,7 +11,7 @@ export default function MemberScreen() {
   const wide = useWideAdmin();
   return (
     <Screen wide={wide}>
-      <MemberDetail key={id} id={id} wide={wide} before={<BackLink label="חזרה למתאמנות" onPress={() => router.back()} />} />
+      <MemberDetail key={id} id={id} wide={wide} onDeleted={() => router.replace('/admin/members' as never)} before={<BackLink label="חזרה למתאמנות" onPress={() => router.back()} />} />
     </Screen>
   );
 }

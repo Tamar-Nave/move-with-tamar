@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { GoalCard, ProfileHeader, StatTiles } from '@/components/profile-parts';
 import { useAuth } from '@/lib/auth';
-import { shortDate } from '@/lib/dates';
+import { shortDate, todayYmd } from '@/lib/dates';
 import { fetchMyProgress, isExcellent, type GoalPlan, type Progress } from '@/lib/progress';
 
 const PLAN_TITLE = { unlimited: 'מנוי ללא הגבלה', monthly_8: 'מנוי חודשי' } as const;
@@ -32,7 +32,7 @@ export function ProfileSummary() {
       {progress && (
         <>
           <StatTiles month={progress.month} total={progress.total} streakWeeks={progress.streakWeeks} />
-          {plan && <GoalCard plan={plan} attended={progress.month} />}
+          {plan && <GoalCard plan={plan} attended={progress.month} memoryKey={`mwt:kb:profile:${session?.user.id}:${todayYmd().slice(0, 7)}`} />}
         </>
       )}
     </View>

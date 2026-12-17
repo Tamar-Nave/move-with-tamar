@@ -38,6 +38,26 @@ export function setupWebDocument() {
     document.head.appendChild(style);
   }
 
+  // The medal's entrance and the kettlebell's light sweep. With "reduce motion" there is no travel, only a fade.
+  if (!document.getElementById('medal-motion')) {
+    const style = document.createElement('style');
+    style.id = 'medal-motion';
+    style.textContent = `[data-medalrise] { animation: medal-rise .6s cubic-bezier(.22,1,.36,1) both; }
+      [data-medalspin] { animation: medal-spin 1.5s cubic-bezier(.22,1,.36,1) .25s both; }
+      [data-medalshine] { opacity: 0; mix-blend-mode: soft-light; background: linear-gradient(105deg, transparent 38%, rgba(255,250,230,.8) 50%, transparent 62%); background-size: 250% 100%; animation: medal-shine 1.3s ease-in-out 1.6s 1 both; }
+      [data-kbsweep] { transform: skewX(-18deg); animation: kb-sweep 1.3s ease-in-out 1.3s 1 both; }
+      @keyframes medal-rise { from { opacity: 0; transform: translateY(24px) scale(.96); } }
+      @keyframes medal-spin { from { opacity: 0; transform: perspective(700px) rotateY(-160deg) scale(.7); } to { opacity: 1; transform: perspective(700px) rotateY(0deg) scale(1); } }
+      @keyframes medal-shine { 0% { opacity: 1; background-position: 120% 0; } 100% { opacity: 1; background-position: -30% 0; } }
+      @keyframes kb-sweep { 0% { opacity: 1; left: -35%; } 100% { opacity: 1; left: 135%; } }
+      @keyframes medal-fade { from { opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) {
+        [data-kbliquid] { transition: none !important; }
+        [data-medalshine], [data-kbsweep] { animation: none; }
+        [data-medalrise], [data-medalspin] { animation: medal-fade .3s both; } }`;
+    document.head.appendChild(style);
+  }
+
   // Lets the app be added to the home screen (required for notifications on iPhone).
   const add = (id: string, tag: 'link' | 'meta', attrs: Record<string, string>) => {
     if (document.getElementById(id)) return;

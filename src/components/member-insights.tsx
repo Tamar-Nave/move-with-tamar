@@ -8,6 +8,7 @@ import { Badge, Btn, C, Card, Disclosure, ErrorText, Loading, Muted } from '@/co
 import { bookingStory, cancelLine, groupByBooking, joinLines, stamp, type AuditRow, type HistoryBooking } from '@/lib/booking-history';
 import { CLASS_SELECT, classLabel, type ClassRow } from '@/lib/classes';
 import { dayShort, fullDate, shortDate, timeLabel, todayYmd, ymdOf } from '@/lib/dates';
+import { fetchAdminMedals, medalCount, medalMonth, type Medal } from '@/lib/medals';
 import { type MemberOverview, type Membership } from '@/lib/members';
 import { planLabel } from '@/lib/plans';
 import { covers, monthName, monthOf, type Month } from '@/lib/membership-months';
@@ -19,6 +20,7 @@ type Payment = { year_month: string; paid_at: string };
 type Data = {
   now: string; today: string; bookings: Row[]; log: AuditRow[] | null; payments: Payment[]; memberships: Membership[];
   nextBonus: number; queue: Record<string, string[]>; // class id -> ids of the waiting bookings, first in line first
+  medals: Omit<Medal, 'seen'>[] | null; // null before migration 038
 };
 
 const MONTHS_STEP = 3;
@@ -40,7 +42,7 @@ export function MemberInsights({ member, nextMonth, beside }: { member: MemberOv
 
   const load = useCallback(async () => {
     const now = new Date().toISOString();
-    const [b, log, pay, mem] = await Promise.all([
+    const [b, log, pay, mem, medals] = await Promise.all([
       supabase.from('bookings')
         .select(`id, class_id, user_id, status, charged, attended, created_at, cancelled_at, cancelled_by, classes!inner(${CLASS_SELECT})`)
         .eq('user_id', id).order('created_at', { ascending: false }).limit(1000),
@@ -48,6 +50,7 @@ export function MemberInsights({ member, nextMonth, beside }: { member: MemberOv
         .eq('table_name', 'bookings').eq('detail->>user_id', id).order('created_at', { ascending: false }).limit(1000),
       supabase.from('membership_payments').select('year_month, paid_at').eq('user_id', id),
       supabase.from('memberships').select('*').eq('user_id', id).order('starts_on', { ascending: false }),
+      fetchAdminMedals(id),
     ]);
     if (b.error || pay.error || mem.error) { setFailed(true); return; }
     const bookings = (b.data as unknown as Row[]) ?? [];
@@ -63,7 +66,7 @@ export function MemberInsights({ member, nextMonth, beside }: { member: MemberOv
     const queue: Record<string, string[]> = {};
     for (const x of (others.data as { id: string; class_id: string }[] | null) ?? []) (queue[x.class_id] ??= []).push(x.id);
     setData({
-      now, today: todayYmd(), bookings, queue,
+      now, today: todayYmd(), bookings, queue, medals,
       log: log.error ? null : ((log.data as AuditRow[]) ?? []),
       payments: (pay.data as Payment[]) ?? [],
       memberships: (mem.data as Membership[]) ?? [],
@@ -111,7 +114,7 @@ export function MemberInsights({ member, nextMonth, beside }: { member: MemberOv
   const inMonth = (r: Row, m: Month) => classDay(r) >= m.first && classDay(r) <= m.last && r.classes.status !== 'cancelled';
   const plan = member.membership;
   const used = bookings.filter((r) => inMonth(r, thisMonth) && (plan?.plan === 'unlimited' ? r.status === 'booked' : r.charged)).length;
-  const progress = computeProgress(bookings.filter((r) => r.attended === true).map((r) => r.classes.starts_at), today);
+  const progress = computeProgress(bookings.filter((r) => r.attended === true && r.status === 'booked' && r.classes.status !== 'cancelled').map((r) => r.classes.starts_at), today);
   const next = member.next && member.next.id !== plan?.id ? member.next : null;
   const nextBooked = bookings.filter((r) => inMonth(r, nextMonth) && r.status === 'booked').length;
   const nextLeft = next?.plan === 'monthly_8'
@@ -233,6 +236,14 @@ export function MemberInsights({ member, nextMonth, beside }: { member: MemberOv
           );
         })}
       </Disclosure>
+
+      {data.medals && (
+        <Disclosure title="מדליות"
+          summary={data.medals.length === 0 ? 'אין עדיין מדליות' : data.medals.length === 1 ? 'מדליה אחת' : `${data.medals.length} מדליות`}>
+          {data.medals.length === 0 && <Muted>מדליה מתקבלת בחודש שבו השלימה את היעד. נספר מדצמבר 2026.</Muted>}
+          {data.medals.map((m) => <Item key={m.month} title={medalMonth(m.month)} lines={[medalCount({ ...m, seen: true })]} />)}
+        </Disclosure>
+      )}
 
       <Disclosure title="היסטוריית מנויים"
         summary={memberships.length ? `מאז ${monthName(memberships[memberships.length - 1].starts_on)} ${memberships[memberships.length - 1].starts_on.slice(0, 4)}` : 'אין מנויים'}>

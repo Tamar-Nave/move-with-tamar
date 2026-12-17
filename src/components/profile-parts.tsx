@@ -2,10 +2,10 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
-import { Ring, RingCaption, RingCard } from '@/components/ring-card';
+import { MonthKettlebell, RingCard } from '@/components/ring-card';
 import { C } from '@/components/ui';
 import { GLASS, webOnly } from '@/lib/theme';
-import type { GoalPlan } from '@/lib/progress';
+import { monthGoal, type GoalPlan } from '@/lib/progress';
 
 export function ProfileHeader({ name, initials, avatarUrl, subtitle, excellent }: {
   name: string; initials: string; avatarUrl: string | null | undefined; subtitle: string; excellent: boolean;
@@ -39,6 +39,16 @@ export function ExcellentBadge() {
   );
 }
 
+/** The member completed this month's goal (the admin's members list). */
+export function MedalBadge() {
+  return (
+    <View style={s.badge}>
+      <Icon name="trophy" color="#5A3A06" size={13} />
+      <Text style={s.badgeText}>מדליה</Text>
+    </View>
+  );
+}
+
 const TILES: { icon: IconName; color: string; from: string; to: string }[] = [
   { icon: 'calendarCheck', color: '#5F7D57', from: '#DFE8D6', to: '#FAFBF5' },
   { icon: 'trophy', color: '#9A6B12', from: '#F6E4B4', to: '#FDF7E8' },
@@ -62,18 +72,17 @@ export function StatTiles({ month, total, streakWeeks }: { month: number; total:
   );
 }
 
-/** An 8-entry card shows progress towards the card; an unlimited plan shows this month's count. */
-export function GoalCard({ plan, attended }: { plan: NonNullable<GoalPlan>; attended: number }) {
-  if (plan.plan === 'unlimited') {
-    return (
-      <RingCard title="החודש שלי" tile={<><Ring fraction={1} value={attended} halo label={`${attended} אימונים החודש`} /><RingCaption>אימונים</RingCaption></>} />
-    );
-  }
-  const goal = plan.entries_per_month;
-  const percent = goal ? Math.min(100, Math.round((attended / goal) * 100)) : 0;
+/** The month's kettlebell, filled by the classes she attended. An unlimited plan has no quota to show. */
+export function GoalCard({ plan, attended, memoryKey }: { plan: NonNullable<GoalPlan>; attended: number; memoryKey: string }) {
+  const unlimited = plan.plan === 'unlimited';
+  const goal = monthGoal(plan);
+  const done = goal > 0 && attended >= goal;
   return (
-    <RingCard title="יעד חודשי" tile={<Ring fraction={percent / 100} value={`${percent}%`} label={`${percent}% מהיעד`} />}>
-      <Text style={{ fontSize: 14, color: C.textMuted, textAlign: 'right' }}>{attended} מתוך {goal} אימונים</Text>
+    <RingCard title={unlimited ? 'החודש שלי' : 'יעד חודשי'} tile={<MonthKettlebell attended={attended} goal={goal} unlimited={unlimited} memoryKey={memoryKey} />}>
+      <Text style={{ fontSize: 14, color: C.textMuted, textAlign: 'right' }}>
+        {!unlimited ? `${attended} מתוך ${goal} אימונים` : done ? `${attended} אימונים החודש` : `עוד ${goal - attended} עד המדליה`}
+      </Text>
+      {done && <Text style={{ fontSize: 13, color: C.textMuted, textAlign: 'right' }}>המדליה שלך!</Text>}
     </RingCard>
   );
 }

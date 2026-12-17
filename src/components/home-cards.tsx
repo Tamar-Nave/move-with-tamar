@@ -2,40 +2,28 @@
 import { Text, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { Ring, RingCaption, RingCard } from '@/components/ring-card';
+import { MonthKettlebell, RingCard } from '@/components/ring-card';
 import { Badge, Btn, C, Card, Muted } from '@/components/ui';
 import { classColor, classLabel, type ClassRow } from '@/lib/classes';
-import { dayLong, shortDate, timeLabel, ymdOf } from '@/lib/dates';
+import { dayLong, timeLabel, ymdOf } from '@/lib/dates';
 import { planLabel, type PlanKey } from '@/lib/plans';
+import { monthGoal } from '@/lib/progress';
 import { GLASS, tintOf, webOnly } from '@/lib/theme';
 
 export type HomePlan = { plan: PlanKey; entries_per_month: number; ends_on: string };
 
 /**
- * `used` = entries taken this month (every registration, future ones included).
- * `left` = what remains on an 8-entry card, or null for an unlimited plan.
+ * The kettlebell fills by `attended` (classes marked "הגיעה" this month). `used` = entries taken this month (every
+ * registration, future ones included) and `left` = what remains on an 8-entry card, or null for an unlimited plan.
  */
-export function SubscriptionCard({ plan, used, left }: { plan: HomePlan | null; used: number; left: number | null }) {
+export function SubscriptionCard({ plan, attended, used, left, memoryKey }: { plan: HomePlan | null; attended: number; used: number; left: number | null; memoryKey: string }) {
   if (!plan) return <RingCard title="המנוי שלי"><Badge label="אין מנוי פעיל" tone="gray" /></RingCard>;
   const unlimited = plan.plan === 'unlimited';
   const total = used + Math.max(0, left ?? 0);
   return (
-    <RingCard
-      title="המנוי שלי"
-      tile={unlimited ? (
-        <>
-          <RingCaption>נוצלו</RingCaption>
-          <Ring fraction={1} value={used} halo label={`נוצלו ${used} אימונים החודש`} />
-          <RingCaption>אימונים</RingCaption>
-        </>
-      ) : (
-        <>
-          <Ring fraction={total ? used / total : 0} value={used} label={`נוצלו ${used} כניסות מתוך ${total}`} />
-          <RingCaption>כניסות שנוצלו</RingCaption>
-        </>
-      )}>
+    <RingCard title="המנוי שלי" tile={<MonthKettlebell attended={attended} goal={monthGoal(plan)} unlimited={unlimited} memoryKey={memoryKey} />}>
       <Text style={{ fontSize: 14, color: C.textMuted, textAlign: 'right' }}>{planLabel(plan)}</Text>
-      <Text style={{ fontSize: 13, color: C.textMuted, textAlign: 'right' }}>פעיל עד {shortDate(plan.ends_on)}</Text>
+      <Text style={{ fontSize: 13, color: C.textMuted, textAlign: 'right' }}>{!unlimited ? `נרשמת ל-${used} מתוך ${total}` : used === 1 ? 'נרשמת לאימון אחד' : `נרשמת ל-${used} אימונים`}</Text>
     </RingCard>
   );
 }

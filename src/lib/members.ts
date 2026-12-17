@@ -2,6 +2,7 @@ import { ageOn } from '@/lib/birth';
 import { addDays, israelToDate, todayYmd } from '@/lib/dates';
 import { isHealthValid } from '@/lib/health';
 import { DEFAULT_LEGAL_VERSION } from '@/lib/legal';
+import { fetchAdminMedals } from '@/lib/medals';
 import { covers, monthOf, nextMonthOf, type Month } from '@/lib/membership-months';
 import { isExcellent } from '@/lib/progress';
 import { supabase } from '@/lib/supabase';
@@ -32,6 +33,7 @@ export type MemberOverview = {
   held: boolean; // her registration is paused for this month's payment (035)
   healthApproved: boolean | null; // null = not relevant (the admin) or couldn't check
   excellent: boolean; // "מצטיינת" in the month of `at`, by classes marked as attended (same rule as her profile)
+  medal: boolean; // she completed the goal of the month of `at` (038)
   terms: { on: string | null } | null; // when she approved the current terms; null = not relevant or couldn't check
   // her date of birth and the parent's approval; null = not relevant or couldn't check
   birth: { date: string | null; age: number | null; parentApprovedOn: string | null; changedAt: string | null } | null; // changedAt: she changed it herself (034)
@@ -55,7 +57,7 @@ export async function fetchMembersOverview(at: string = todayYmd()): Promise<{ m
   const next = addDays(last, 1);
   const nextMonth = nextMonthOf(todayYmd());
   const ym = currentYearMonth();
-  const [p, m, b, inv, pay, health, bonus, came, accepted, details, legal, holds] = await Promise.all([
+  const [p, m, b, inv, pay, health, bonus, came, accepted, details, legal, holds, medals] = await Promise.all([
     supabase.from('profiles').select('id, email, first_name, last_name, phone, is_admin, created_at').order('first_name'),
     supabase.from('memberships').select('*').in('status', ['active', 'frozen']).order('created_at', { ascending: false }),
     // a cancelled class gives the entry back, so it doesn't count (same rule as entries_left, migration 021)
@@ -65,12 +67,13 @@ export async function fetchMembersOverview(at: string = todayYmd()): Promise<{ m
     supabase.from('membership_payments').select('user_id').eq('year_month', ym),
     supabase.from('health_declarations').select('user_id, approved_on'),
     supabase.from('membership_bonus').select('membership_id, entries').eq('month', first),
-    supabase.from('bookings').select('user_id, classes!inner(starts_at)').eq('attended', true)
+    supabase.from('bookings').select('user_id, classes!inner(starts_at, status)').eq('attended', true).eq('status', 'booked').neq('classes.status', 'cancelled')
       .gte('classes.starts_at', israelToDate(first, '00:00').toISOString()).lt('classes.starts_at', israelToDate(next, '00:00').toISOString()),
     supabase.from('terms_acceptances').select('user_id, version, accepted_at'),
     supabase.from('member_private').select('*'), // '*': the same code works before and after migration 034
     supabase.from('legal_versions').select('version').order('version', { ascending: false }).limit(1),
     supabase.from('registration_holds').select('user_id').eq('year_month', ym), // none before migration 035
+    fetchAdminMedals(), // null before migration 038
   ]);
   const profiles = (p.data as MemberProfile[]) ?? [];
   const memberships = (m.data as Membership[]) ?? [];
@@ -89,6 +92,8 @@ export async function fetchMembersOverview(at: string = todayYmd()): Promise<{ m
   const attended: Record<string, number> = {};
   for (const row of (came.data as { user_id: string }[] | null) ?? []) attended[row.user_id] = (attended[row.user_id] ?? 0) + 1;
 
+  const medalists = new Set((medals ?? []).filter((x) => x.month === first).map((x) => x.user_id));
+
   const members = profiles.map((profile) => {
     const membership = memberships.find((x) => x.user_id === profile.id && covers(x, at)) ?? null;
     const upcoming = memberships.find((x) => x.user_id === profile.id && covers(x, nextMonth.first)) ?? null;
@@ -105,7 +110,7 @@ export async function fetchMembersOverview(at: string = todayYmd()): Promise<{ m
     const birth = details.error || profile.is_admin ? null
       : { date: own?.birth_date ?? null, age: own?.birth_date ? ageOn(own.birth_date) : null, parentApprovedOn: own?.parent_approved_on ?? null, changedAt: own?.birth_changed_at ?? null };
     const held = onHold.has(profile.id) && !paid.has(profile.id);
-    return { profile, membership, next: upcoming, entriesLeft, bonusThisMonth, paidThisMonth, held, healthApproved, excellent, terms, birth };
+    return { profile, membership, next: upcoming, entriesLeft, bonusThisMonth, paidThisMonth, held, healthApproved, excellent, medal: medalists.has(profile.id), terms, birth };
   });
   const joined = new Set(profiles.map((x) => x.email.toLowerCase()));
   const pending = ((inv.data as Invite[]) ?? []).filter((i) => !joined.has(i.email.toLowerCase()))

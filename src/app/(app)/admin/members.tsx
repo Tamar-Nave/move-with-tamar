@@ -8,7 +8,7 @@ import { MemberDetail } from '@/components/member-detail';
 import { PaymentCard } from '@/components/payment-card';
 import { PendingInvite } from '@/components/pending-invite';
 import { PlanPicker } from '@/components/plan-picker';
-import { ExcellentBadge } from '@/components/profile-parts';
+import { ExcellentBadge, MedalBadge } from '@/components/profile-parts';
 import { RenewalCard } from '@/components/renewal-card';
 import { Badge, BackLink, Btn, Card, Chip, C, ErrorText, IconBtn, Label, Loading, Muted, Screen, Title } from '@/components/ui';
 import {
@@ -187,7 +187,12 @@ export default function MembersScreen() {
             <Text style={{ fontSize: 13, color: C.textMuted, textAlign: 'right' }}>
               {membership ? `${planLabel(membership)}${entriesLeft !== null ? ` · נשארו ${entriesLeft}` : ''}` : 'אין מנוי פעיל'}
             </Text>
-            {excellent && <View style={{ flexDirection: 'row', marginTop: 6 }}><ExcellentBadge /></View>}
+            {(excellent || row.medal) && (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                {excellent && <ExcellentBadge />}
+                {row.medal && <MedalBadge />}
+              </View>
+            )}
           </View>
           <View style={{ alignItems: 'flex-end', gap: 6 }}>
             {!membership ? <Badge label="ללא מנוי" tone="gray" />
@@ -265,7 +270,7 @@ export default function MembersScreen() {
         </ScrollView>
         <ScrollView key={selected?.profile.id} style={{ flex: 1 }} contentContainerStyle={{ alignItems: 'center' }} keyboardShouldPersistTaps="handled">
           <View style={{ width: '100%', maxWidth: 920, padding: 20, gap: 14 }}>
-            {selected && <MemberDetail id={selected.profile.id} wide refresh={refresh} onChanged={load} />}
+            {selected && <MemberDetail key={selected.profile.id} id={selected.profile.id} wide refresh={refresh} onChanged={load} onDeleted={() => { router.setParams({ id: '' }); load(); }} />}
           </View>
         </ScrollView>
       </SafeAreaView>

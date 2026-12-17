@@ -13,7 +13,7 @@ import { BRAND } from '@/lib/brand';
 import { type ClassRow } from '@/lib/classes';
 import { dateTimeLabel, todayYmd } from '@/lib/dates';
 import { fetchMyPaymentStatus, type PaymentStatus } from '@/lib/payments';
-import { fetchMonthUsage } from '@/lib/progress';
+import { fetchMonthUsage, fetchMyProgress } from '@/lib/progress';
 import { supabase } from '@/lib/supabase';
 import { useWideAdmin } from '@/lib/use-wide-admin';
 
@@ -28,13 +28,14 @@ export default function HomeScreen() {
   const [plan, setPlan] = useState<HomePlan | null>(null);
   const [usage, setUsage] = useState({ charged: 0, booked: 0 });
   const [left, setLeft] = useState<number | null>(null);
+  const [attended, setAttended] = useState(0);
   const [message, setMessage] = useState<Message | null>(null);
   const [payment, setPayment] = useState<PaymentStatus | null>(null);
 
   const load = useCallback(async () => {
     if (!session) return;
     const today = todayYmd();
-    const [b, m, e, msg, monthUsage, paymentStatus] = await Promise.all([
+    const [b, m, e, msg, monthUsage, paymentStatus, mine] = await Promise.all([
       supabase.from('bookings').select('status, classes!inner(*, class_types(*))').eq('user_id', session.user.id).eq('status', 'booked')
         .gte('classes.starts_at', new Date().toISOString()),
       supabase.from('memberships').select('plan, entries_per_month, ends_on').eq('user_id', session.user.id).eq('status', 'active')
@@ -43,7 +44,9 @@ export default function HomeScreen() {
       supabase.from('messages').select('id, title, body, audience, created_at').order('created_at', { ascending: false }).limit(10),
       fetchMonthUsage(session.user.id),
       fetchMyPaymentStatus(),
+      fetchMyProgress(session.user.id),
     ]);
+    setAttended(mine.progress.month);
     setPayment(paymentStatus);
     const classes = ((b.data as unknown as { classes: ClassRow }[]) ?? []).map((x) => x.classes)
       .filter((c) => c.status === 'scheduled').sort((x, y) => x.starts_at.localeCompare(y.starts_at));
@@ -57,7 +60,7 @@ export default function HomeScreen() {
   }, [session]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  const subscription = <SubscriptionCard plan={plan} used={plan?.plan === 'unlimited' ? usage.booked : usage.charged} left={left} />;
+  const subscription = <SubscriptionCard plan={plan} attended={attended} memoryKey={`mwt:kb:home:${session?.user.id}:${todayYmd().slice(0, 7)}`} used={plan?.plan === 'unlimited' ? usage.booked : usage.charged} left={left} />;
   const nextClass = <NextClassCard next={next} onOpen={() => router.push(`/schedule/${next?.id}` as never)} onSchedule={() => router.push('/schedule' as never)} />;
   const latest = message && (
     <MessageCard title={message.title} date={dateTimeLabel(message.created_at).split(' · ')[0]} body={message.body}

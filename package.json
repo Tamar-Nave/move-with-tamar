@@ -47,8 +47,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "deploy": "npx expo export -p web && wrangler deploy",
-    "preview": "npx expo export -p web && wrangler dev"
+    "deploy": "npx expo export -p web && node scripts/mark-hebrew.mjs && wrangler deploy",
+    "preview": "npx expo export -p web && node scripts/mark-hebrew.mjs && wrangler dev"
   },
   "private": true
 }
