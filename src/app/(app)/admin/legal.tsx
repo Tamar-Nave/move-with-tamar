@@ -21,10 +21,21 @@ function cleaned(s: Sections): Sections | null {
 
 function Editor({ name, value, onChange }: { name: string; value: Sections; onChange: (next: Sections) => void }) {
   const set = (si: number, section: LegalSection) => onChange(value.map((x, i) => (i === si ? section : x)));
+  const move = (si: number, by: -1 | 1) => {
+    const next = [...value];
+    [next[si], next[si + by]] = [next[si + by], next[si]];
+    onChange(next);
+  };
   return (
     <View style={{ gap: 12 }}>
       {value.map((section, si) => (
         <Card key={si} style={{ gap: 8, padding: 14 }}>
+          {value.length > 1 && (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {si > 0 && <LinkBtn label="▲ למעלה" onPress={() => move(si, -1)} />}
+              {si < value.length - 1 && <LinkBtn label="▼ למטה" onPress={() => move(si, 1)} />}
+            </View>
+          )}
           <Field label={`${name} · סעיף ${si + 1} · כותרת`} value={section.title} maxLength={120} onChangeText={(t) => set(si, { ...section, title: t })} />
           {section.items.map((item, ii) => (
             <View key={ii} style={{ gap: 2 }}>
