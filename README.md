@@ -87,7 +87,7 @@ src/app/          screens (Expo Router): home, schedule, recipes, admin, profile
 src/components/   shared UI and design system, MFA settings, notification settings, install prompt
 src/lib/          Supabase client, auth, dates (Israel time), classes, members, progress, recipes, calendar, push, theme
 worker/           Cloudflare Worker (static assets, calendar files and feeds, notification cron)
-supabase/migrations/   database schema and policies, numbered 001 to 040
+supabase/migrations/   database schema and policies, numbered 001 to 041
 supabase/rollback/     undo scripts for the later migrations
 supabase/checks/       read-only check that the database matches the migrations
 supabase/tools/        one-off maintenance queries

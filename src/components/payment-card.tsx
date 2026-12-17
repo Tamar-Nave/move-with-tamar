@@ -21,6 +21,7 @@ export function PaymentCard({ members, onChanged }: { members: MemberOverview[];
   const [data, setData] = useState<Loaded | null>(null);
   const [asked, setAsked] = useState<string[] | null>(null); // the ticked members, while confirming
   const [texts, setTexts] = useState<PaymentSettings | null>(null); // while editing the messages
+  const [days, setDays] = useState<{ warn: string; hold: string } | null>(null); // while changing the days
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -34,10 +35,17 @@ export function PaymentCard({ members, onChanged }: { members: MemberOverview[];
 
   if (!data) return null;
   const { settings, day, month } = data;
+  const warnDay = settings.warn_day ?? 8;
+  const holdDay = settings.hold_day ?? 11;
+  const fill = (text: string) => text.replaceAll('<חודש>', month)
+    .replaceAll('<יום אחרון>', String(holdDay - 1)).replaceAll('<יום השהיה>', String(holdDay));
+  const newWarn = Number(days?.warn);
+  const newHold = Number(days?.hold);
+  const daysOk = Number.isInteger(newWarn) && Number.isInteger(newHold) && newWarn >= 1 && newHold <= 28 && newWarn < newHold;
   const waiting = data.unpaid
     .map((u) => ({ ...u, member: members.find((m) => m.profile.id === u.user_id) }))
     .filter((u): u is Unpaid & { member: MemberOverview } => !!u.member && !u.member.held);
-  const messageFor = (first: string) => settings.held_text.replaceAll('<שם>', first).replaceAll('<חודש>', month);
+  const messageFor = (first: string) => fill(settings.held_text).replaceAll('<שם>', first);
 
   async function run(done: string, fn: () => PromiseLike<{ error: unknown }>) {
     setBusy(true);
@@ -50,7 +58,7 @@ export function PaymentCard({ members, onChanged }: { members: MemberOverview[];
     }
     setBusy(false);
     setMsg(failed ? { ok: false, text: 'לא הצלחנו לשמור. בדקי את החיבור ונסי שוב.' } : { ok: true, text: done });
-    if (!failed) { setAsked(null); setTexts(null); await onChanged(); }
+    if (!failed) { setAsked(null); setTexts(null); setDays(null); await onChanged(); }
     await load();
   }
 
@@ -83,7 +91,7 @@ export function PaymentCard({ members, onChanged }: { members: MemberOverview[];
         })}
         <View style={{ borderTopWidth: 1, borderTopColor: C.border, paddingTop: 10, gap: 4 }}>
           <Muted>ההודעה שתישלח</Muted>
-          <Text style={[line, { lineHeight: 22 }]}>{settings.held_text.replaceAll('<חודש>', month)}</Text>
+          <Text style={[line, { lineHeight: 22 }]}>{fill(settings.held_text)}</Text>
         </View>
         {note}
         <Btn label={`כן, להשהות ${chosen.length}`} busy={busy} disabled={chosen.length === 0}
@@ -94,7 +102,7 @@ export function PaymentCard({ members, onChanged }: { members: MemberOverview[];
   }
 
   const fields: [keyof PaymentSettings & `${string}_text`, string][] = [
-    ['warn_text', 'אזהרה, ב־8'], ['held_text', 'השהיה, ב־11'], ['open_text', 'אחרי שסימנת ״שולם״'],
+    ['warn_text', `אזהרה, ב־${warnDay}`], ['held_text', `השהיה, ב־${holdDay}`], ['open_text', 'אחרי שסימנת ״שולם״'],
   ];
   return (
     <Card>
@@ -105,23 +113,33 @@ export function PaymentCard({ members, onChanged }: { members: MemberOverview[];
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
         <View style={{ flex: 1 }}>
           <Text style={[line, { fontWeight: '600' }]}>השהיה אוטומטית</Text>
-          <Muted>{settings.auto_on ? 'דלוק: אזהרה ב־8, השהיה ב־11' : 'כבוי. כשדלוק: אזהרה ב־8, השהיה ב־11'}</Muted>
+          <Muted>{`${settings.auto_on ? 'דלוק' : 'כבוי. כשדלוק'}: אזהרה ב־${warnDay}, השהיה ב־${holdDay}`}</Muted>
         </View>
         <View style={{ width: 46, height: 27, borderRadius: 14, padding: 3, backgroundColor: settings.auto_on ? SAGE.main : '#D8CFBF', alignItems: settings.auto_on ? 'flex-end' : 'flex-start' }}>
           <View style={{ width: 21, height: 21, borderRadius: 11, backgroundColor: '#fff' }} />
         </View>
       </Pressable>
+      {settings.hold_day !== undefined && (days ? (
+        <>
+          <Field label="אזהרה ביום (בחודש)" ltr keyboardType="number-pad" maxLength={2} value={days.warn} onChangeText={(t) => setDays({ ...days, warn: t.replace(/\D/g, '') })} />
+          <Field label="השהיה ביום (בחודש)" ltr keyboardType="number-pad" maxLength={2} value={days.hold} onChangeText={(t) => setDays({ ...days, hold: t.replace(/\D/g, '') })} />
+          <Muted>{daysOk ? `את השמות תקבלי יום לפני, ב־${newHold - 1}. זה נשמר לכל חודש, עד שתשני.` : 'ימים בין 1 ל־28, והאזהרה לפני ההשהיה.'}</Muted>
+          <Btn label="שמירת התאריכים" busy={busy} disabled={!daysOk}
+            onPress={() => run('התאריכים נשמרו.', () => savePaymentSettings({ warn_day: newWarn, hold_day: newHold }))} />
+          <LinkBtn label="ביטול" onPress={() => setDays(null)} />
+        </>
+      ) : <LinkBtn label="שינוי התאריכים" onPress={() => { setMsg(null); setDays({ warn: String(warnDay), hold: String(holdDay) }); }} />)}
       {waiting.length > 0 ? (
         <>
-          <Btn label={`השהיית מי שלא שילמה (${waiting.length})`} variant="secondary" disabled={day < 11}
+          <Btn label={`השהיית מי שלא שילמה (${waiting.length})`} variant="secondary" disabled={day < holdDay}
             onPress={() => { setMsg(null); setAsked(waiting.map((u) => u.user_id)); }} />
-          {day < 11 && <Muted>אפשר להשהות מה־11 בחודש.</Muted>}
+          {day < holdDay && <Muted>אפשר להשהות מה־{holdDay} בחודש.</Muted>}
         </>
       ) : <Muted>אין כרגע את מי להשהות.</Muted>}
       {note}
       {texts ? (
         <>
-          <Muted>{'<שם>'} ו־{'<חודש>'} מתמלאים לבד.</Muted>
+          <Muted>{'<שם>, <חודש>, <יום אחרון> ו־<יום השהיה> מתמלאים לבד.'}</Muted>
           {fields.map(([key, label]) => (
             <Field key={key} label={label} value={texts[key]} multiline maxLength={500}
               style={{ minHeight: 80, paddingVertical: 10, textAlignVertical: 'top' }}

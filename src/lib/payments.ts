@@ -15,14 +15,17 @@ export async function fetchMyPaymentStatus(): Promise<PaymentStatus | null> {
   }
 }
 
-export type PaymentSettings = { auto_on: boolean; warn_text: string; held_text: string; open_text: string };
+export type PaymentSettings = {
+  auto_on: boolean; warn_text: string; held_text: string; open_text: string;
+  warn_day?: number; hold_day?: number; // migration 041; before it the days are 8 and 11 and can't be changed
+};
 export type Unpaid = { user_id: string; has_push: boolean };
 
 /** The admin only. Null = not available. */
 export async function fetchPaymentAdmin(): Promise<{ settings: PaymentSettings; unpaid: Unpaid[] } | null> {
   try {
     const [s, u] = await Promise.all([
-      supabase.from('payment_settings').select('auto_on, warn_text, held_text, open_text'),
+      supabase.from('payment_settings').select('*'), // '*': works before and after migration 041
       supabase.rpc('admin_unpaid'),
     ]);
     const settings = (s.data as PaymentSettings[] | null)?.[0];
