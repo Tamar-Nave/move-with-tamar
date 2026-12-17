@@ -64,3 +64,10 @@ WhatsApp Video*
 
 # local AI demo (throw-away, never committed)
 ai-demo/
+
+# private files, never published
+private/
+# docs: working material stays local; only the launch video is published
+docs/*
+!docs/launch-video.mp4
+!docs/launch-video-cover.jpg
